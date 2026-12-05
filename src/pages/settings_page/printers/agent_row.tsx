@@ -15,6 +15,7 @@ import PrinterRow from './printer_row';
 
 interface AgentRowProps {
   agent: PrintAgent;
+  now: number;
   categories: MenuCategory[];
   onSaved: (agent: PrintAgent) => void;
   onRemoved: (id: string) => void;
@@ -26,7 +27,7 @@ interface AgentRowProps {
 const ONLINE_MINUTES = 2;
 
 /** One PC with a print agent: its state, the pairing code while it waits, and its printers. */
-export default function AgentRow({ agent, categories, onSaved, onRemoved, onRefresh }: AgentRowProps) {
+export default function AgentRow({ agent, now, categories, onSaved, onRemoved, onRefresh }: AgentRowProps) {
   const waiting = !agent.lastSeenAt;
   const online = !!agent.lastSeenAt && minutesSince(agent.lastSeenAt) < ONLINE_MINUTES;
 
@@ -71,7 +72,7 @@ export default function AgentRow({ agent, categories, onSaved, onRemoved, onRefr
       {!waiting && !agent.printers.length && <p className="px-5 pt-2 text-sm text-muted sm:px-6">The agent has not listed any printers yet.</p>}
       <ul className="mt-1 divide-y divide-border">
         {agent.printers.map((printer) => (
-          <PrinterRow key={printer.systemName} agent={agent} printer={printer} categories={categories} onSaved={onSaved} />
+          <PrinterRow key={printer.systemName} agent={agent} now={now} printer={printer} categories={categories} onSaved={onSaved} />
         ))}
       </ul>
     </li>
