@@ -1,26 +1,30 @@
 import api from '../config/api';
 import type Order from '../types/order';
-import printOnThisPc from './print_on_this_pc';
 import printOrder from './print_order';
 import toast from './toast';
 
-/** Queues the slips at the backend, which hands them to the branch's agent (this PC, or another). False when it cannot: no printer set up, or no internet. */
-const viaBackend = (order: Order, kind: 'kitchen' | 'receipt') =>
-  order.pendingSync
-    ? Promise.resolve(false)
-    : api
-        .post('/print-jobs', { orderId: order._id, kind })
-        .then(() => true)
-        .catch(() => false);
-
-/**
- * Prints an order's kitchen slip or receipt. On the branch's printers when a print agent is set up: through the backend
- * when there is internet, through the agent on this PC when there is not. Without an agent, in the browser's print dialog.
- */
+/** The browser uses the server's desktop queue, never a local print agent. */
 export default async function printSlip(order: Order, kind: 'kitchen' | 'receipt') {
-  if ((await viaBackend(order, kind)) || (await printOnThisPc(order, kind))) {
-    toast.success(kind === 'kitchen' ? 'Kitchen slip sent to the printer' : 'Receipt sent to the printer');
+  if (order.pendingSync) {
+    printOrder(order, kind);
     return;
   }
-  printOrder(order, kind);
+  try {
+    const { data } = await api.post<{ queued: number }>('/print-jobs', { orderId: order._id, kind });
+    if (data.queued > 0) {
+      toast.success('Print job queued for Restora PC');
+      return;
+    }
+    printOrder(order, kind);
+  } catch (error) {
+    const status = (error as { response?: { status?: number } })?.response?.status;
+    if (status === 409) {
+      printOrder(order, kind);
+      return;
+    }
+    // A lost HTTP response can mean the job WAS queued. Do not automatically print twice.
+    toast.warning('Could not confirm whether the desktop received this slip. Check the printer before reprinting.', {
+      label: 'Print in browser', onClick: () => printOrder(order, kind),
+    });
+  }
 }
