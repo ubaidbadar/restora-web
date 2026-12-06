@@ -160,6 +160,7 @@ const test = base.extend({
     const pageErrors = [];
     const writes = [];
     const orders = [];
+    let apiOffline = false;
 
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await page.route('**/api/v1/**', async (route) => {
@@ -167,6 +168,7 @@ const test = base.extend({
       const url = new URL(request.url());
       const path = url.pathname.replace(/^\/api\/v1/, '') || '/';
       const method = request.method();
+      if (apiOffline) return route.abort('internetdisconnected');
 
       // The live order stream is intentionally disabled; every REST response is deterministic and isolated.
       if (path === '/orders/stream') return route.fulfill({ status: 204 });
@@ -296,7 +298,10 @@ const test = base.extend({
     await expect(page.getByRole('heading', { name: 'New order', exact: true })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Dishes' })).toBeVisible();
 
-    await use({ page, pageErrors, writes });
+    await use({ page, pageErrors, writes, setApiOffline: async (offline) => {
+      apiOffline = offline;
+      await page.evaluate(value => window.dispatchEvent(new Event(value ? 'offline' : 'online')), offline);
+    } });
     expect(pageErrors).toEqual([]);
   },
 });
@@ -640,13 +645,56 @@ test('payment sheet can mark an unpaid list-view order complete in the same flow
   expect(writes).toContainEqual({
     method: 'POST',
     path: '/orders/order-e2e/payment',
-    body: { paymentMethod: 'cash' },
+    body: { paymentMethod: 'cash', paymentRequestId: expect.any(String) },
   });
   expect(writes).toContainEqual({
     method: 'PATCH',
     path: '/orders/order-e2e',
     body: { status: 'completed' },
   });
+});
+
+test('offline payment survives browser reload, keeps sign-in and synchronizes exactly once', async ({ app }, testInfo) => {
+  test.skip(!['chromium-desktop', 'chromium-phone'].includes(testInfo.project.name));
+  const { page, writes, setApiOffline } = app;
+  await createOrderAndShowList(page);
+  const row = page.getByRole('listitem').filter({ hasText: '#101' });
+  // Lose access to the API, without preventing the test server from serving local app assets.
+  await setApiOffline(true);
+  await activate(page, row.getByRole('button', { name: 'More for order 101' }));
+  await activate(page, page.getByRole('menuitem', { name: 'Details' }));
+  await activate(page, page.getByRole('dialog', { name: 'Order #101' }).getByRole('button', { name: 'Record payment for order 101' }));
+  const payment = page.getByRole('dialog', { name: 'Order #101' }).last();
+  await activate(page, payment.getByRole('button', { name: /^Cash/ }));
+  await expect(row.getByText('Payment awaiting sync', { exact: true })).toBeVisible();
+  expect(writes.filter(write => write.path.endsWith('/payment'))).toHaveLength(0);
+
+  // Wait for real IndexedDB commits, not an arbitrary timeout.
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('restora', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction('kv', 'readonly');
+    const read = key => new Promise(resolve => {
+      const request = tx.objectStore('kv').get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+    });
+    const [outbox, me, cache] = await Promise.all([read('outbox'), read('me'), read('get-cache')]);
+    db.close();
+    return Boolean(me?.user?.id && cache?.some(([, value]) => Array.isArray(value) && value.some(order => order?._id === 'order-e2e')) &&
+      outbox?.items?.some(item => item.url === '/orders/order-e2e/payment' && item.body.paymentRequestId));
+  })).toBe(true);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Orders', exact: true })).toBeVisible();
+  await expect(row.getByText('Payment awaiting sync', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record payment for order 101' })).toHaveCount(0);
+  await setApiOffline(false);
+  await expect(row.getByText('Paid', { exact: true })).toBeVisible({ timeout: 20_000 });
+  expect(writes.filter(write => write.path.endsWith('/payment'))).toHaveLength(1);
 });
 
 test('saved customer delivery address is prefilled and remains editable', async ({ app }) => {
