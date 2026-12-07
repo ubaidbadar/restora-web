@@ -6,6 +6,7 @@ import formatDate from './format_date';
 import formatRs from './format_rs';
 import formatTime from './format_time';
 import lineDetails from './line_details';
+import invoiceVerification from './invoice_verification';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
@@ -45,6 +46,8 @@ const STYLES = `
   .stamp span { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
   .footer { margin-top: 3mm; }
   .footer p + p { margin-top: 1mm; }
+  .verification { margin-top: 3mm; overflow-wrap: anywhere; }
+  .verification svg { display: block; width: 30mm; height: 30mm; margin: 0 auto 1mm; }
   .kitchen td { padding-top: 2mm; font-size: 15px; }
   .kitchen small { font-size: 13px; color: #000; }
   .kitchen .qty { width: 10mm; font-weight: 700; }
@@ -95,7 +98,7 @@ export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
     .join('');
   const columns = isReceipt ? '<th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th>' : '<th class="qty">Qty</th><th>Item</th>';
 
-  const stamp = order.paymentStatus === 'paid' && order.status !== 'cancelled' && !order.cancellation ? `<div class="stamp"><b>Paid</b>${order.paymentMethod ? `<span>${PAYMENT_LABELS[order.paymentMethod]}</span>` : ''}</div>` : '';
+  const stamp = order.paymentStatus === 'paid' && !order.paymentPendingSync && !order.pendingSync && order.status !== 'cancelled' && !order.cancellation ? `<div class="stamp" aria-hidden="true"><b>Paid</b>${order.paymentMethod ? `<span>${PAYMENT_LABELS[order.paymentMethod]}</span>` : ''}</div>` : '';
   const printed = new Date().toISOString();
   const totals = isReceipt
     ? `<hr class="rule">
@@ -111,14 +114,15 @@ export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
       <div class="footer center">
         <p>${escape(receipt.footer || 'Thank you! Please come again.')}</p>
         <p class="small">${escape(join([order.takenBy && `Served by ${order.takenBy}`, `Printed ${formatTime(printed)}`], ' · '))}</p>
+        ${invoiceVerification(order)}
       </div>`
     : '';
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Order #${order.dailyToken}</title><style>${STYLES}</style></head>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Order #${escape(String(order.dailyToken))}</title><style>${STYLES}</style></head>
     <body class="${kind}">
       <div class="head center">${header.filter(Boolean).join('')}</div>
       <hr class="rule">
-      <div class="token"><b>#${order.dailyToken}</b><span>${escape(where)}</span></div>
+      <div class="token"><b>#${escape(String(order.dailyToken))}</b><span>${escape(where)}</span></div>
       ${details}
       <hr class="rule">
       <table><thead><tr>${columns}</tr></thead><tbody>${rows}</tbody></table>
@@ -128,30 +132,20 @@ export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
   // A hidden frame rather than a new window: no pop-up blocker, and it works in the installed app.
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:80mm;height:1px;border:0;visibility:hidden';
+  frame.srcdoc = html;
+  frame.addEventListener('load', () => {
+    const doc = frame.contentDocument;
+    if (!doc || !frame.contentWindow) { frame.remove(); return; }
+    void doc.fonts.ready.then(() => {
+      const heightMm = Math.ceil((doc.body.getBoundingClientRect().height * 25.4) / 96) + 1;
+      const page = doc.createElement('style');
+      page.textContent = '@page { size: 80mm ' + heightMm + 'mm; margin: 0; }';
+      doc.head.appendChild(page);
+      frame.contentWindow?.addEventListener('afterprint', () => frame.remove(), { once: true });
+      frame.contentWindow?.print();
+    }).catch(() => frame.remove());
+  }, { once: true });
   document.body.appendChild(frame);
-  const doc = frame.contentDocument!;
-  doc.open();
-  doc.write(html);
-  doc.close();
 
-  // Print once the logo has loaded (or failed), so it is never missing from the paper.
-  const images = Array.from(doc.images).map((img) =>
-    img.complete
-      ? null
-      : new Promise((done) => {
-          img.addEventListener('load', done);
-          img.addEventListener('error', done);
-        }),
-  );
-  void Promise.all(images).then(() => {
-    // The page is exactly as long as the slip: a roll printer then cuts right after it, and "Save as PDF" has no blank page.
-    // (A length must be given here: "size: 80mm auto" is not valid CSS, so browsers drop it and fall back to A4.)
-    const heightMm = Math.ceil((doc.documentElement.scrollHeight * 25.4) / 96);
-    const page = doc.createElement('style');
-    page.textContent = `@page { size: 80mm ${heightMm}mm; margin: 0; }`;
-    doc.head.appendChild(page);
-    frame.contentWindow!.addEventListener('afterprint', () => frame.remove());
-    frame.contentWindow!.print();
-  });
 }
