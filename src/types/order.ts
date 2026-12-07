@@ -9,6 +9,8 @@ import type PaymentStatus from './payment_status';
 
 export default interface Order {
   _id: string;
+  /** Server-issued public invoice reference. Absent until the order is saved. */
+  verificationCode?: string;
   /** Resets to 1 every day (Pakistan time). An order taken offline shows a device number like "A-3" until it syncs. */
   dailyToken: number | string;
   /** The branch that took the order. */
@@ -53,6 +55,8 @@ export default interface Order {
   clientId?: string;
   /** Taken without internet and still waiting on this device to be sent. */
   pendingSync?: boolean;
+  /** Payment awaiting confirmation from the server. */
+  paymentPendingSync?: boolean;
   /** Activity and change history of the order. */
   entries?: AuditEntry[];
 }
