@@ -21,7 +21,11 @@ const STYLES = `
   p { margin: 0; }
   .center { text-align: center; }
   .small { font-size: 10.5px; color: #333; }
-  .logo { display: block; max-width: 36mm; max-height: 20mm; margin: 0 auto 2mm; object-fit: contain; filter: grayscale(1); }
+  .receipt { padding-top: 1mm; padding-bottom: 2mm; font-size: 13px; }
+  .receipt .head { display: flex; align-items: center; gap: 3mm; text-align: left; }
+  .receipt .logo { display: block; width: 24mm; max-height: 18mm; object-fit: contain; flex-shrink: 0; filter: grayscale(1); }
+  .head-details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .receipt .small, .receipt small { color: #000; font-size: 11px; }
   .name { font-size: 16px; font-weight: 700; }
   .head p + p { margin-top: 0.5mm; }
   .rule { margin: 3mm 0; border: 0; border-top: 1px dashed #000; }
@@ -39,11 +43,15 @@ const STYLES = `
   .totals .line span:first-child { color: #000; }
   .grand { margin-top: 1.5mm; padding-top: 1.5mm; border-top: 2px solid #000; font-size: 16px; font-weight: 700; }
   .totals { position: relative; isolation: isolate; }
-  /* A rubber stamp behind the totals, only once the order is paid. */
-  .stamp { position: absolute; top: 50%; left: 50%; z-index: 0; pointer-events: none; padding: 0.8mm 3mm; border: 3px double #000; border-radius: 1.5mm; opacity: 0.28; transform: translate(-50%, -50%) rotate(-12deg); text-align: center; text-transform: uppercase; white-space: nowrap; }
+  /* The central lane exists independently of the stamp, keeping totals readable. */
+  .totals-breakdown { position: relative; }
+  .totals-breakdown .line { display: grid; grid-template-columns: minmax(0,1fr) 23mm minmax(0,1fr); gap: 0; }
+  .totals-breakdown .line span:first-child { overflow-wrap: anywhere; }
+  .totals-breakdown .line span:last-child { grid-column: 3; overflow-wrap: anywhere; }
+  .stamp { position: absolute; top: 50%; left: 50%; z-index: 1; pointer-events: none; width: 19mm; padding: 0.4mm 0; border: 3px double #000; border-radius: 1mm; transform: translate(-50%, -50%) rotate(-10deg); text-align: center; text-transform: uppercase; white-space: nowrap; opacity: .88; }
   .totals > .line { position: relative; z-index: 1; }
-  .stamp b { display: block; font-size: 30px; line-height: 1.1; letter-spacing: 0.12em; }
-  .stamp span { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
+  .stamp b { display: block; font-size: 15px; line-height: 1.05; letter-spacing: 0.12em; }
+  .stamp span { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; }
   .footer { margin-top: 3mm; }
   .footer p + p { margin-top: 1mm; }
   .verification { margin-top: 3mm; overflow-wrap: anywhere; }
@@ -57,7 +65,7 @@ const STYLES = `
  * Prints an order on an 80 mm receipt printer through the browser's print dialog: the kitchen slip (what to cook, big,
  * no prices) or the customer's receipt. Optional lines (tax numbers, branch phone, closing line) are left off while empty.
  */
-export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
+export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt') {
   const workplace = useAuthStore.getState().me?.workplace;
   const settings = workplace?.settings;
   const branch = workplace?.branch;
@@ -69,11 +77,13 @@ export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
 
   const header = isReceipt
     ? [
-        workplace?.restaurant.logo && `<img class="logo" src="${escape(workplace.restaurant.logo)}" alt="">`,
+        workplace?.restaurant.logo && `<img class="logo" src="${escape(workplace.restaurant.logo.startsWith('/uploads/') ? 'https://restora.live' + workplace.restaurant.logo : workplace.restaurant.logo)}" alt="">`,
+        '<div class="head-details">',
         `<p class="name">${escape(workplace?.restaurant.name ?? '')}</p>`,
         branch && `<p class="small">${escape(join([branch.name, branch.address, branch.area, branch.city], ', '))}</p>`,
         branch?.phone && `<p class="small">${escape(branch.phone)}</p>`,
         (receipt.ntn || receipt.strn) && `<p class="small">${escape(join([receipt.ntn && `NTN ${receipt.ntn}`, receipt.strn && `STRN ${receipt.strn}`], ' · '))}</p>`,
+        '</div>',
       ]
     : ['<p class="name">KITCHEN</p>'];
 
@@ -103,22 +113,24 @@ export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
   const totals = isReceipt
     ? `<hr class="rule">
       <div class="totals">
+        <div class="totals-breakdown">
         ${stamp}
         ${line('Subtotal', formatRs(order.subtotal))}
         ${order.discount ? line('Discount', `− ${formatRs(order.discount)}`) : ''}
         ${order.paymentMethod ? line(`Tax (${order.taxRate}%)`, formatRs(order.tax)) : line('Tax', 'Added when paid')}
         ${order.deliveryFee ? line('Delivery', formatRs(order.deliveryFee)) : ''}
         ${order.serviceCharge ? line('Service charge', formatRs(order.serviceCharge)) : ''}
+        </div>
         ${line('Total', formatRs(order.total), 'grand')}
       </div>
       <div class="footer center">
         <p>${escape(receipt.footer || 'Thank you! Please come again.')}</p>
         <p class="small">${escape(join([order.takenBy && `Served by ${order.takenBy}`, `Printed ${formatTime(printed)}`], ' · '))}</p>
-        ${invoiceVerification(order)}
+        ${receipt.showVerificationQr === true ? invoiceVerification(order) : ''}
       </div>`
     : '';
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Order #${escape(String(order.dailyToken))}</title><style>${STYLES}</style></head>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Order #${escape(String(order.dailyToken))}</title><style>${STYLES}</style></head>
     <body class="${kind}">
       <div class="head center">${header.filter(Boolean).join('')}</div>
       <hr class="rule">
@@ -128,7 +140,10 @@ export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
       <table><thead><tr>${columns}</tr></thead><tbody>${rows}</tbody></table>
       ${totals}
     </body></html>`;
+}
 
+export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
+  const html = buildPrintHtml(order, kind);
   // A hidden frame rather than a new window: no pop-up blocker, and it works in the installed app.
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
