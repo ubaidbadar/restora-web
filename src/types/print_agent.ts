@@ -12,6 +12,7 @@ export default interface PrintAgent {
   _id: string;
   name: string;
   branchId: string;
+  client?: 'desktop' | 'legacy';
   version?: string;
   /** Set once the agent has connected; the agent counts as online while this is recent. */
   lastSeenAt?: string;

@@ -35,7 +35,7 @@ test('printer inventory refreshes without disconnecting the PC', async ({ page }
     if (path === '/orders/stream') return route.fulfill({ status: 204 });
     if (path === '/menu') return route.fulfill({ json: { categories: [], addonGroups: [], items: [] } });
     if (path === '/print-agents') return route.fulfill({ json: [{
-      _id: 'printer-test-pc', name: 'Counter PC', branchId: me.workplace.branch._id,
+      _id: 'printer-test-pc', client: 'desktop', name: 'Counter PC', branchId: me.workplace.branch._id,
       lastSeenAt: new Date().toISOString(), createdAt: '2026-01-01',
       printers: labels.map((label, index) => ({
         systemName: `Windows Printer ${index + 1}`, label, prints: [], categoryIds: [],
