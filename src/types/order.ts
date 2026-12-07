@@ -55,7 +55,7 @@ export default interface Order {
   clientId?: string;
   /** Taken without internet and still waiting on this device to be sent. */
   pendingSync?: boolean;
-  /** Payment awaiting confirmation from the server. */
+  /** Payment recorded locally, not yet confirmed by the server. */
   paymentPendingSync?: boolean;
   /** Activity and change history of the order. */
   entries?: AuditEntry[];
