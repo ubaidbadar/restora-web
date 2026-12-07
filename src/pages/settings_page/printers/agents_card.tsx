@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Download, Plus, RefreshCw } from "lucide-react";
 import FormDrawer from "../../../components/form_drawer";
 import SectionCard from "../../../components/section_card";
@@ -35,11 +35,14 @@ export default function AgentsCard({
     get,
     update,
   } = useGet<PrintAgent[]>("/print-agents");
+  const [now, setNow] = useState(Date.now);
   // Agent inventory changes outside this page. Reconcile while it is visible,
   // including after returning to the PWA or recovering the connection.
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState === "visible" && navigator.onLine) get();
+      if (document.visibilityState !== "visible") return;
+      setNow(Date.now());
+      if (navigator.onLine) get();
     };
     const timer = window.setInterval(refresh, 5_000);
     document.addEventListener("visibilitychange", refresh);
@@ -145,6 +148,7 @@ export default function AgentsCard({
             <AgentRow
               key={agent._id}
               agent={agent}
+              now={now}
               categories={categories}
               onSaved={replace}
               onRemoved={(id) =>

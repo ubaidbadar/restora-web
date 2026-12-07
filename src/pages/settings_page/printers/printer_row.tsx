@@ -8,10 +8,12 @@ import Badge from '../../../ui/badge';
 import IconButton from '../../../ui/icon_button';
 import toast from '../../../utils/toast';
 import PrinterFields from './printer_fields';
+import printerHealth from './printer_health';
 import printerSchema from './printer_schema';
 
 interface PrinterRowProps {
   agent: PrintAgent;
+  now: number;
   printer: Printer;
   categories: MenuCategory[];
   onSaved: (agent: PrintAgent) => void;
@@ -31,13 +33,14 @@ function summary(printer: Printer, categories: MenuCategory[]) {
     .join(' · ');
 }
 
-export default function PrinterRow({ agent, printer, categories, onSaved }: PrinterRowProps) {
+export default function PrinterRow({ agent, now, printer, categories, onSaved }: PrinterRowProps) {
+  const health = printerHealth(printer, agent.printerStatuses, now);
   return (
     <li className="flex min-h-14 items-center justify-between gap-2 py-2 ps-5 pe-3 sm:ps-6 sm:pe-4">
       <span className="min-w-0">
         <span className="flex items-center gap-2">
           <bdi className="truncate font-medium text-ink">{printer.label}</bdi>
-          {!printer.present && <Badge variant="warning">Not found</Badge>}
+          {health && <Badge variant={health.variant}>{health.label}</Badge>}
         </span>
         <bdi className="block truncate text-sm text-muted">{printer.systemName}</bdi>
         <span className="block truncate text-sm text-muted">{summary(printer, categories)}</span>
