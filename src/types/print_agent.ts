@@ -1,5 +1,12 @@
 import type Printer from './printer';
 
+/** Timestamp in Unix seconds, reported by the Windows agent. */
+export interface PrinterStatus {
+  systemName: string;
+  state: 'ready' | 'offline' | 'paper_out' | 'error' | 'not_found' | 'unknown';
+  checkedAt: number;
+}
+
 /** A print agent: the app on a branch's PC that prints for the web app (`GET /print-agents`). */
 export default interface PrintAgent {
   _id: string;
@@ -12,5 +19,6 @@ export default interface PrintAgent {
   /** Present until the agent pairs: type this code into the agent. */
   pairing?: { code: string; expiresAt: string };
   printers: Printer[];
+  printerStatuses?: PrinterStatus[];
   createdAt: string;
 }

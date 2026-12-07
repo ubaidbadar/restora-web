@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import SectionCard from '../../../components/section_card';
 import SkeletonList from '../../../components/skeleton_list';
@@ -10,11 +10,14 @@ import AgentRow from './agent_row';
 
 export default function AgentsCard({ categories }: { categories: MenuCategory[] }) {
   const { data: agents = [], loading, get, update } = useGet<PrintAgent[]>('/print-agents');
+  const [now, setNow] = useState(Date.now);
   const desktops = agents.filter(agent => agent.client === 'desktop');
   const legacy = agents.some(agent => agent.client !== 'desktop');
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState === 'visible' && navigator.onLine) get();
+      if (document.visibilityState !== 'visible') return;
+      setNow(Date.now());
+      if (navigator.onLine) get();
     };
     const timer = window.setInterval(refresh, 5_000);
     document.addEventListener('visibilitychange', refresh);
@@ -40,7 +43,7 @@ export default function AgentsCard({ categories }: { categories: MenuCategory[] 
       )}
       {legacy && <p className="px-5 py-3 text-sm text-muted">Older PC Agent connections are no longer used for new print jobs. Connect Restora PC before removing your old setup.</p>}
       <ul className="divide-y divide-border">
-        {desktops.map(agent => <AgentRow key={agent._id} agent={agent} categories={categories}
+        {desktops.map(agent => <AgentRow key={agent._id} agent={agent} now={now} categories={categories}
           onSaved={saved => update(current => current?.map(item => item._id === saved._id ? saved : item))}
           onRemoved={id => update(current => current?.filter(item => item._id !== id))}
           onRefresh={() => get()} />)}
