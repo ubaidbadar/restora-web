@@ -22,13 +22,15 @@ const STYLES = `
   .center { text-align: center; }
   .small { font-size: 10.5px; color: #333; }
   .receipt { padding-top: 1mm; padding-bottom: 2mm; font-size: 13px; }
-  .receipt .head { display: flex; align-items: center; gap: 3mm; text-align: left; }
-  .receipt .logo { display: block; width: 24mm; max-height: 18mm; object-fit: contain; flex-shrink: 0; filter: grayscale(1); }
+  .receipt .head { display: flex; align-items: center; gap: 1.5mm; text-align: left; }
+  .receipt .logo { display: block; width: auto; height: auto; max-width: 18mm; max-height: 18mm; object-fit: contain; object-position: left center; flex-shrink: 0; filter: grayscale(1); }
   .head-details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .receipt .small, .receipt small { color: #000; font-size: 11px; }
   .name { font-size: 16px; font-weight: 700; }
-  .head p + p { margin-top: 0.5mm; }
+  .head p + p { margin-top: 0.25mm; }
   .rule { margin: 3mm 0; border: 0; border-top: 1px dashed #000; }
+  .receipt { --divider-gap: 1.5mm; }
+  .receipt .rule { margin: var(--divider-gap) 0; }
   .token { display: flex; align-items: baseline; justify-content: space-between; gap: 3mm; }
   .token b { font-size: 22px; }
   .line { display: flex; align-items: baseline; justify-content: space-between; gap: 3mm; margin-top: 0.5mm; }
@@ -37,22 +39,24 @@ const STYLES = `
   table { width: 100%; border-collapse: collapse; }
   th { padding-bottom: 1mm; border-bottom: 1px solid #000; font-size: 10.5px; font-weight: 600; text-align: left; text-transform: uppercase; letter-spacing: 0.04em; }
   td { padding: 1.5mm 0 0; vertical-align: top; }
+  .receipt th { padding-bottom: var(--divider-gap); }
+  .receipt tbody tr:first-child td { padding-top: var(--divider-gap); }
   .num { padding-left: 3.5mm; text-align: right; white-space: nowrap; }
   small { display: block; color: #333; font-size: 10.5px; }
   .note { font-style: italic; }
   .totals .line span:first-child { color: #000; }
-  .grand { margin-top: 1.5mm; padding-top: 1.5mm; border-top: 2px solid #000; font-size: 16px; font-weight: 700; }
+  .grand { margin-top: var(--divider-gap, 1.5mm); padding-top: var(--divider-gap, 1.5mm); border-top: 2px solid #000; font-size: 16px; font-weight: 700; }
   .totals { position: relative; isolation: isolate; }
   /* The central lane exists independently of the stamp, keeping totals readable. */
-  .totals-breakdown { position: relative; }
-  .totals-breakdown .line { display: grid; grid-template-columns: minmax(0,1fr) 27mm minmax(0,1fr); gap: 0; }
+  .totals-breakdown { position: relative; min-height: 14mm; display: flex; flex-direction: column; justify-content: center; gap: 0.5mm; }
+  .totals-breakdown .line { display: grid; grid-template-columns: minmax(0,1fr) 27mm minmax(0,1fr); gap: 0; margin-top: 0; }
   .totals-breakdown .line span:first-child { overflow-wrap: anywhere; }
   .totals-breakdown .line span:last-child { grid-column: 3; overflow-wrap: anywhere; }
-  .stamp { position: absolute; top: 50%; left: 50%; z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 24mm; padding: 1.1mm 1.4mm; border: 1.5px solid #000; border-radius: 1mm; transform: translate(-50%, -50%) rotate(-12deg); text-align: center; text-transform: uppercase; white-space: nowrap; opacity: .72; }
+  .stamp { position: absolute; top: 50%; left: 50%; z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 24mm; padding: 1.7mm 1.4mm; border: 1.5px solid #000; border-radius: 1mm; transform: translate(-50%, -50%) rotate(-12deg); text-align: center; text-transform: uppercase; white-space: nowrap; opacity: .72; }
   .totals > .line { position: relative; z-index: 1; }
   .stamp b { display: block; font-size: 17px; line-height: 1; letter-spacing: 0.10em; }
   .stamp span { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; }
-  .footer { margin-top: 3mm; }
+  .footer { margin-top: 2mm; }
   .footer p + p { margin-top: 1mm; }
   .verification { margin-top: 3mm; overflow-wrap: anywhere; }
   .verification svg { display: block; width: 30mm; height: 30mm; margin: 0 auto 1mm; }
