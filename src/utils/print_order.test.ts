@@ -17,6 +17,12 @@ describe('compact receipt', () => {
       expect(buildPrintHtml(order, 'kitchen')).not.toContain('aria-label="Invoice verification QR code"');
     }
   });
+  it('leaves ordinary unpaid invoices unmarked', () => {
+    const html = buildPrintHtml({ ...order, paymentStatus: 'unpaid', paymentMethod: undefined }, 'receipt');
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(doc.querySelector('.stamp')).toBeNull();
+    expect(doc.body.textContent).not.toMatch(/\bUNPAID\b/);
+  });
   it('suppresses paid stamp on unsynced or cancelled receipts', () => {
     for (const update of [{ pendingSync: true }, { paymentPendingSync: true }, { status: 'cancelled' as const }]) {
       expect(buildPrintHtml({ ...order, ...update }, 'receipt')).not.toContain('<div class="stamp"');

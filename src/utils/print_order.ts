@@ -48,10 +48,10 @@ const STYLES = `
   .totals-breakdown .line { display: grid; grid-template-columns: minmax(0,1fr) 23mm minmax(0,1fr); gap: 0; }
   .totals-breakdown .line span:first-child { overflow-wrap: anywhere; }
   .totals-breakdown .line span:last-child { grid-column: 3; overflow-wrap: anywhere; }
-  .stamp { position: absolute; top: 50%; left: 50%; z-index: 1; pointer-events: none; width: 19mm; padding: 1mm 0.8mm; border: 3px double #000; border-radius: 1mm; transform: translate(-50%, -50%) rotate(-10deg); text-align: center; text-transform: uppercase; white-space: nowrap; opacity: .88; }
+  .stamp { position: absolute; top: 50%; left: 50%; z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 20mm; padding: 1.1mm 1.2mm; border: 1.5px solid #000; border-radius: 1mm; transform: translate(-50%, -50%) rotate(-10deg); text-align: center; text-transform: uppercase; white-space: nowrap; opacity: .88; }
   .totals > .line { position: relative; z-index: 1; }
-  .stamp b { display: block; font-size: 15px; line-height: 1.05; letter-spacing: 0.12em; }
-  .stamp span { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
+  .stamp b { display: block; font-size: 14px; line-height: 1; letter-spacing: 0.10em; }
+  .stamp span { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; }
   .footer { margin-top: 3mm; }
   .footer p + p { margin-top: 1mm; }
   .verification { margin-top: 3mm; overflow-wrap: anywhere; }
@@ -108,7 +108,8 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt') {
     .join('');
   const columns = isReceipt ? '<th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th>' : '<th class="qty">Qty</th><th>Item</th>';
 
-  const stamp = order.paymentStatus === 'paid' && !order.paymentPendingSync && !order.pendingSync && order.status !== 'cancelled' && !order.cancellation ? `<div class="stamp" aria-hidden="true"><b>Paid</b>${order.paymentMethod ? `<span>${PAYMENT_LABELS[order.paymentMethod]}</span>` : ''}</div>` : '';
+  const stamp = order.paymentStatus === 'paid' && !order.paymentPendingSync && !order.pendingSync && order.status !== 'cancelled' && !order.cancellation ? `<div class="stamp" aria-hidden="true"><b>Paid</b>${order.paymentMethod ? `<span>${order.paymentMethod === 'bank' ? 'Bank' : PAYMENT_LABELS[order.paymentMethod]}</span>` : ''}</div>` : '';
+  const receiptStatus = order.status === 'cancelled' || order.cancellation ? 'CANCELLED' : order.paymentPendingSync ? 'PAYMENT AWAITING SYNC' : order.pendingSync && order.paymentStatus === 'paid' ? 'ORDER AWAITING SYNC' : order.paymentStatus === 'khata' ? 'ON ACCOUNT (KHATA)' : '';
   const printed = new Date().toISOString();
   const totals = isReceipt
     ? `<hr class="rule">
@@ -122,6 +123,7 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt') {
         ${order.serviceCharge ? line('Service charge', formatRs(order.serviceCharge)) : ''}
         </div>
         ${line('Total', formatRs(order.total), 'grand')}
+        ${receiptStatus ? `<p class="center">${receiptStatus}</p>` : ''}
       </div>
       <div class="footer center">
         <p>${escape(receipt.footer || 'Thank you! Please come again.')}</p>
