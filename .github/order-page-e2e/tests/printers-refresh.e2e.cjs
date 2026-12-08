@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 test('printer inventory refreshes without disconnecting the PC', async ({ page }) => {
   const writes = [];
   const errors = [];
-  let labels = ['Existing kitchen printer'];
+  let names = ['Existing kitchen printer'];
   const me = {
     user: { id: 'printer-test-owner', name: 'Printer Test', email: 'printer@example.test' },
     mode: 'web',
@@ -37,8 +37,8 @@ test('printer inventory refreshes without disconnecting the PC', async ({ page }
     if (path === '/print-agents') return route.fulfill({ json: [{
       _id: 'printer-test-pc', client: 'desktop', name: 'Counter PC', branchId: me.workplace.branch._id,
       lastSeenAt: new Date().toISOString(), createdAt: '2026-01-01',
-      printers: labels.map((label, index) => ({
-        systemName: `Windows Printer ${index + 1}`, label, prints: [], categoryIds: [],
+      printers: names.map((systemName, index) => ({
+        systemName, label: `Old nickname ${index + 1}`, prints: [], categoryIds: [],
         width: 48, copies: 1, present: true,
       })),
     }] });
@@ -46,9 +46,9 @@ test('printer inventory refreshes without disconnecting the PC', async ({ page }
   });
   await page.goto('/settings/printers');
   await expect(page.getByText('Existing kitchen printer', { exact: true })).toBeVisible();
-  labels = [...labels, 'New receipt printer'];
+  names = [...names, 'New receipt printer'];
   await expect(page.getByText('New receipt printer', { exact: true })).toBeVisible({ timeout: 12_000 });
-  labels = [...labels, 'Manual refresh printer'];
+  names = [...names, 'Manual refresh printer'];
   const refresh = page.getByRole('button', { name: 'Refresh list', exact: true });
   if (await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)) await refresh.tap();
   else await refresh.click();
