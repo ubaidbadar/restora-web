@@ -1,11 +1,12 @@
 import api from '../config/api';
 import type Order from '../types/order';
+import useOutboxStore from '../store/outbox_store';
 import printOrder from './print_order';
 import toast from './toast';
 
-/** The browser uses the server's desktop queue, never a local print agent. */
+/** Online slips use the desktop queue; offline slips use the browser's print dialog. */
 export default async function printSlip(order: Order, kind: 'kitchen' | 'receipt') {
-  if (order.pendingSync) {
+  if (order.pendingSync || order.paymentPendingSync || !navigator.onLine || !useOutboxStore.getState().online) {
     printOrder(order, kind);
     return;
   }
