@@ -17,13 +17,18 @@ describe('compact receipt', () => {
       expect(buildPrintHtml(order, 'kitchen')).not.toContain('aria-label="Invoice verification QR code"');
     }
   });
-  it('reserves extra clearance only for a paid stamp and preserves divider spacing', () => {
+  it('keeps the paid stamp out of normal layout and preserves divider spacing', () => {
     const paid = new DOMParser().parseFromString(buildPrintHtml(order, 'receipt'), 'text/html');
-    const unpaid = new DOMParser().parseFromString(buildPrintHtml({ ...order, paymentStatus: 'unpaid', paymentMethod: undefined }, 'receipt'), 'text/html');
-    expect(paid.querySelector('.totals-breakdown.has-stamp .stamp')).not.toBeNull();
-    expect(unpaid.querySelector('.totals-breakdown.has-stamp')).toBeNull();
-    expect(paid.querySelector('style')?.textContent).toContain('padding: 2.8mm 1.75mm 3.1mm;');
-    expect(paid.querySelector('style')?.textContent).toContain('--divider-gap: 1.5mm;');
+    const unpaid = new DOMParser().parseFromString(buildPrintHtml({ ...order, paymentStatus: 'unpaid' }, 'receipt'), 'text/html');
+    const breakdown = paid.querySelector('.totals-breakdown')!;
+    expect(breakdown.querySelector('.stamp svg')).not.toBeNull();
+    breakdown.querySelector('.stamp')!.remove();
+    expect(breakdown.outerHTML.replace(/\s+/g, ' ')).toBe(unpaid.querySelector('.totals-breakdown')!.outerHTML.replace(/\s+/g, ' '));
+    const css = paid.querySelector('style')?.textContent ?? '';
+    expect(css).not.toContain('min-height:');
+    expect(css).toContain('.stamp { position: absolute;');
+    expect(css).toContain('gap: 2.5mm; text-align: left;');
+    expect(css).toContain('--divider-gap: 1.5mm;');
   });
   it('leaves ordinary unpaid invoices unmarked', () => {
     const html = buildPrintHtml({ ...order, paymentStatus: 'unpaid', paymentMethod: undefined }, 'receipt');
