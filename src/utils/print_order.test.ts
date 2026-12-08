@@ -21,15 +21,21 @@ describe('compact receipt', () => {
     const paid = new DOMParser().parseFromString(buildPrintHtml(order, 'receipt'), 'text/html');
     const unpaid = new DOMParser().parseFromString(buildPrintHtml({ ...order, paymentStatus: 'unpaid' }, 'receipt'), 'text/html');
     const breakdown = paid.querySelector('.totals-breakdown')!;
-    expect(breakdown.querySelector('.stamp svg')).not.toBeNull();
-    expect(breakdown.querySelector('.stamp rect')?.getAttribute('height')).toBe('54');
+    expect(breakdown.querySelector('.stamp b')?.textContent).toBe('PAID');
+    expect(breakdown.querySelector('.stamp span')?.textContent).toBe('CASH');
     breakdown.querySelector('.stamp')!.remove();
     expect(breakdown.outerHTML.replace(/\s+/g, ' ')).toBe(unpaid.querySelector('.totals-breakdown')!.outerHTML.replace(/\s+/g, ' '));
     const css = paid.querySelector('style')?.textContent ?? '';
     expect(css).not.toContain('min-height:');
     expect(css).toContain('.stamp { position: absolute;');
-    expect(css).toContain('gap: 2.5mm; text-align: left;');
-    expect(css).toContain('--divider-gap: 1.5mm;');
+    expect(css).toContain('gap: calc(8 * var(--u)); text-align: left;');
+    expect(css).toContain('--divider-gap: calc(12 * var(--u));');
+    expect(css).toContain('padding: calc(16 * var(--u));');
+    expect(css).toContain('gap: calc(6 * var(--u));');
+    expect(css).toContain('padding: calc(36 * var(--u)) calc(24 * var(--u));');
+    expect(css).toContain('border-radius: 0; opacity: .45;');
+    expect(css).toContain('font-weight: 500;');
+    expect(css).toContain('--dash: calc(5 * var(--u));');
   });
   it('leaves ordinary unpaid invoices unmarked', () => {
     const html = buildPrintHtml({ ...order, paymentStatus: 'unpaid', paymentMethod: undefined }, 'receipt');
