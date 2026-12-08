@@ -22,6 +22,7 @@ describe('compact receipt', () => {
     const unpaid = new DOMParser().parseFromString(buildPrintHtml({ ...order, paymentStatus: 'unpaid' }, 'receipt'), 'text/html');
     const breakdown = paid.querySelector('.totals-breakdown')!;
     expect(breakdown.querySelector('.stamp svg')).not.toBeNull();
+    expect(breakdown.querySelector('.stamp rect')?.getAttribute('height')).toBe('54');
     breakdown.querySelector('.stamp')!.remove();
     expect(breakdown.outerHTML.replace(/\s+/g, ' ')).toBe(unpaid.querySelector('.totals-breakdown')!.outerHTML.replace(/\s+/g, ' '));
     const css = paid.querySelector('style')?.textContent ?? '';
