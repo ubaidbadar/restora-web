@@ -48,11 +48,11 @@ const STYLES = `
   .grand { margin-top: var(--divider-gap, 1.5mm); padding-top: var(--divider-gap, 1.5mm); border-top: 2px solid #000; font-size: 16px; font-weight: 700; }
   .totals { position: relative; isolation: isolate; }
   /* The central lane exists independently of the stamp, keeping totals readable. */
-  .totals-breakdown { position: relative; min-height: 14mm; display: flex; flex-direction: column; justify-content: center; gap: 0.5mm; }
-  .totals-breakdown .line { display: grid; grid-template-columns: minmax(0,1fr) 27mm minmax(0,1fr); gap: 0; margin-top: 0; }
+  .totals-breakdown { position: relative; min-height: 15mm; display: flex; flex-direction: column; justify-content: center; gap: 0.5mm; }
+  .totals-breakdown .line { display: grid; grid-template-columns: minmax(0,1fr) 28mm minmax(0,1fr); gap: 0; margin-top: 0; }
   .totals-breakdown .line span:first-child { overflow-wrap: anywhere; }
   .totals-breakdown .line span:last-child { grid-column: 3; overflow-wrap: anywhere; }
-  .stamp { position: absolute; top: 50%; left: 50%; z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 24mm; padding: 1.7mm 1.4mm; border: 1.5px solid #000; border-radius: 1mm; transform: translate(-50%, -50%) rotate(-12deg); text-align: center; text-transform: uppercase; white-space: nowrap; opacity: .72; }
+  .stamp { position: absolute; top: 50%; left: 50%; z-index: 1; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 25mm; padding: 2.3mm 1.65mm; border: 1.5px solid #000; border-radius: 1mm; transform: translate(-50%, -50%) rotate(-12deg); text-align: center; text-transform: uppercase; white-space: nowrap; opacity: .72; }
   .totals > .line { position: relative; z-index: 1; }
   .stamp b { display: block; font-size: 17px; line-height: 1; letter-spacing: 0.10em; }
   .stamp span { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; }
