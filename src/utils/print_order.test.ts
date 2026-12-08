@@ -17,6 +17,14 @@ describe('compact receipt', () => {
       expect(buildPrintHtml(order, 'kitchen')).not.toContain('aria-label="Invoice verification QR code"');
     }
   });
+  it('reserves extra clearance only for a paid stamp and preserves divider spacing', () => {
+    const paid = new DOMParser().parseFromString(buildPrintHtml(order, 'receipt'), 'text/html');
+    const unpaid = new DOMParser().parseFromString(buildPrintHtml({ ...order, paymentStatus: 'unpaid', paymentMethod: undefined }, 'receipt'), 'text/html');
+    expect(paid.querySelector('.totals-breakdown.has-stamp .stamp')).not.toBeNull();
+    expect(unpaid.querySelector('.totals-breakdown.has-stamp')).toBeNull();
+    expect(paid.querySelector('style')?.textContent).toContain('padding: 2.8mm 1.75mm 3.1mm;');
+    expect(paid.querySelector('style')?.textContent).toContain('--divider-gap: 1.5mm;');
+  });
   it('leaves ordinary unpaid invoices unmarked', () => {
     const html = buildPrintHtml({ ...order, paymentStatus: 'unpaid', paymentMethod: undefined }, 'receipt');
     const doc = new DOMParser().parseFromString(html, 'text/html');
