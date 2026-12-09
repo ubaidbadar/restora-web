@@ -1,3 +1,4 @@
+import { getBrowserPaperWidth } from './browser_paper_width';
 import ORDER_TYPE_LABELS from '../constants/order_type_labels';
 import PAYMENT_LABELS from '../constants/payment_labels';
 import useAuthStore from '../store/auth_store';
@@ -10,6 +11,9 @@ import invoiceVerification from './invoice_verification';
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
+/** Text people typed (names, address, closing line), which may be Urdu: its direction is its own, the layout's stays. */
+const typed = (text: string) => `<bdi>${escape(text)}</bdi>`;
+
 /** Amounts in the item table go without "Rs", so the columns stay narrow; the totals below carry it. */
 const amount = new Intl.NumberFormat('en-PK', { maximumFractionDigits: 0 });
 
@@ -17,23 +21,23 @@ const line = (label: string, value: string, className = '') => `<div class="line
 
 const STYLES = `
   * { box-sizing: border-box; }
-  body { width: 72mm; margin: 0 auto; padding: 4mm 0 6mm; font: 12px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #000; font-variant-numeric: tabular-nums; }
+  body, .receipt-sheet { width: 72mm; margin: 0 auto; padding: 4mm 0 6mm; font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #000; font-variant-numeric: tabular-nums; }
   p { margin: 0; }
   .center { text-align: center; }
-  .small { font-size: 10.5px; color: #333; }
+  .small { font-size: 11px; color: #000; }
   .name { font-size: 16px; font-weight: 700; }
   .head p + p { margin-top: 0.25mm; }
   .rule { margin: 3mm 0; border: 0; border-top: 1px dashed #000; }
   .token { display: flex; align-items: baseline; justify-content: space-between; gap: 3mm; }
   .token b { font-size: 22px; }
   .line { display: flex; align-items: baseline; justify-content: space-between; gap: 3mm; margin-top: 0.5mm; }
-  .line span:first-child { color: #333; }
+  .line span:first-child { color: #000; }
   .line span:last-child { text-align: right; }
   table { width: 100%; border-collapse: collapse; }
-  th { padding-bottom: 1mm; border-bottom: 1px solid #000; font-size: 10.5px; font-weight: 600; text-align: left; text-transform: uppercase; letter-spacing: 0.04em; }
+  th { padding-bottom: 1mm; border-bottom: 1px solid #000; font-size: 11px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: 0.04em; }
   td { padding: 1.5mm 0 0; vertical-align: top; }
   .num { padding-left: 3.5mm; text-align: right; white-space: nowrap; }
-  small { display: block; color: #333; font-size: 10.5px; }
+  small { display: block; color: #000; font-size: 11px; }
   .note { font-style: italic; }
   .footer { margin-top: 2mm; }
   .footer p + p { margin-top: 1mm; }
@@ -80,13 +84,28 @@ const STYLES = `
   .receipt .footer p + p { margin: 0; }
   .receipt .verification { margin-top: 0; }
   .receipt .verification svg { max-width: 100%; height: auto; aspect-ratio: 1; }
+  /* Labels and amounts stay whole; the other side of the line is the one that wraps. */
+  .receipt .order-details .line span:first-child, .receipt .totals .line span:last-child { flex: none; }
+  .receipt .tax-number { display: inline-block; max-width: 100%; margin-right: calc(10 * var(--u)); }
+  .receipt .status { margin-top: var(--divider-gap); padding: calc(8 * var(--u)); border: calc(3 * var(--u)) solid #000; font-size: calc(26 * var(--u)); font-weight: 700; text-align: center; }
 `;
 
 /**
  * Prints an order on an 80 mm receipt printer through the browser's print dialog: the kitchen slip (what to cook, big,
  * no prices) or the customer's receipt. Optional lines (tax numbers, branch phone, closing line) are left off while empty.
  */
-export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt') {
+export interface ReceiptHeader {
+  restaurant?: string;
+  logo?: string;
+  branch?: string;
+  phone?: string;
+  ntn?: string;
+  strn?: string;
+  footer?: string;
+  showVerificationQr?: boolean;
+}
+
+export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt', width: 32 | 48 = 48, override?: ReceiptHeader) {
   const workplace = useAuthStore.getState().me?.workplace;
   const settings = workplace?.settings;
   const branch = workplace?.branch;
@@ -96,14 +115,26 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt') {
   const address = order.type === 'delivery' ? [order.area, order.address].filter(Boolean).join(', ') : '';
   const join = (parts: (string | undefined)[], separator: string) => parts.filter(Boolean).join(separator);
 
+  // What the override leaves out comes from the signed-in restaurant and branch.
+  const receiptHeader: ReceiptHeader = {
+    restaurant: workplace?.restaurant.name,
+    logo: workplace?.restaurant.logo,
+    branch: branch ? join([branch.name, branch.address, branch.area, branch.city], ', ') : undefined,
+    phone: branch?.phone,
+    ntn: receipt.ntn,
+    strn: receipt.strn,
+    footer: receipt.footer,
+    showVerificationQr: receipt.showVerificationQr === true,
+    ...override,
+  };
   const header = isReceipt
     ? [
-        workplace?.restaurant.logo && `<div class="logo-slot"><img class="logo" src="${escape(workplace.restaurant.logo.startsWith('/uploads/') ? 'https://restora.live' + workplace.restaurant.logo : workplace.restaurant.logo)}" alt=""></div>`,
+        receiptHeader.logo && `<div class="logo-slot"><img class="logo" src="${escape(receiptHeader.logo.startsWith('/uploads/') ? 'https://restora.live' + receiptHeader.logo : receiptHeader.logo)}" alt=""></div>`,
         '<div class="head-details">',
-        `<p class="name">${escape(workplace?.restaurant.name ?? '')}</p>`,
-        branch && `<p class="small">${escape(join([branch.name, branch.address, branch.area, branch.city], ', '))}</p>`,
-        branch?.phone && `<p class="small">${escape(branch.phone)}</p>`,
-        (receipt.ntn || receipt.strn) && `<p class="small">${escape(join([receipt.ntn && `NTN ${receipt.ntn}`, receipt.strn && `STRN ${receipt.strn}`], ' · '))}</p>`,
+        `<p class="name">${typed(receiptHeader.restaurant ?? '')}</p>`,
+        receiptHeader.branch && `<p class="small">${typed(receiptHeader.branch)}</p>`,
+        receiptHeader.phone && `<p class="small">${escape(receiptHeader.phone)}</p>`,
+        (receiptHeader.ntn || receiptHeader.strn) && `<p class="small">${[receiptHeader.ntn && `NTN ${receiptHeader.ntn}`, receiptHeader.strn && `STRN ${receiptHeader.strn}`].filter((part): part is string => Boolean(part)).map((part) => `<span class="tax-number">${escape(part)}</span>`).join(' ')}</p>`,
         '</div>',
       ]
     : ['<p class="name">KITCHEN</p>'];
@@ -116,15 +147,15 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt') {
     order.rider && ['Rider', order.rider],
   ]
     .filter((entry): entry is string[] => Boolean(entry))
-    .map(([label, value]) => line(label ?? '', escape(value ?? '')))
+    .map(([label, value]) => line(label ?? '', typed(value ?? '')))
     .join('');
 
   const rows = order.items
     .map((item) => {
-      const extra = [lineDetails(item) && `<small>${escape(lineDetails(item))}</small>`, item.note && `<small class="note">“${escape(item.note)}”</small>`].filter(Boolean).join('');
+      const extra = [lineDetails(item) && `<small>${typed(lineDetails(item))}</small>`, item.note && `<small class="note">“${typed(item.note)}”</small>`].filter(Boolean).join('');
       return isReceipt
-        ? `<tr><td><span>${escape(item.name)}</span>${extra}</td><td class="num"><span>${item.qty}</span></td><td class="num"><span>${amount.format(item.price)}</span></td><td class="num"><span>${amount.format(item.price * item.qty)}</span></td></tr>`
-        : `<tr><td class="qty">${item.qty}×</td><td>${escape(item.name)}${extra}</td></tr>`;
+        ? `<tr><td><span>${typed(item.name)}</span>${extra}</td><td class="num"><span>${item.qty}</span></td><td class="num"><span>${amount.format(item.price)}</span></td><td class="num"><span>${amount.format(item.price * item.qty)}</span></td></tr>`
+        : `<tr><td class="qty">${item.qty}×</td><td>${typed(item.name)}${extra}</td></tr>`;
     })
     .join('');
   const columns = isReceipt ? '<th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th>' : '<th class="qty">Qty</th><th>Item</th>';
@@ -141,19 +172,19 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt') {
         ${order.discount ? line('Discount', `− ${formatRs(order.discount)}`) : ''}
         ${order.paymentMethod ? line(`Tax (${order.taxRate}%)`, formatRs(order.tax)) : line('Tax', 'Added when paid')}
         ${order.deliveryFee ? line('Delivery', formatRs(order.deliveryFee)) : ''}
-        ${order.serviceCharge ? line('Service charge', formatRs(order.serviceCharge)) : ''}
+        ${order.serviceCharge ? line(order.serviceChargeType === 'percentage' ? `Service charge (${order.serviceChargeValue}%)` : 'Service charge', formatRs(order.serviceCharge)) : ''}
         </div>
         ${line('Total', formatRs(order.total), 'grand')}
-        ${receiptStatus ? `<p class="center">${receiptStatus}</p>` : ''}
+        ${receiptStatus ? `<p class="status">${receiptStatus}</p>` : ''}
       </div>
       <div class="footer center">
-        <p>${escape(receipt.footer || 'Thank you! Please come again.')}</p>
+        <p>${typed(receiptHeader.footer || 'Thank you! Please come again.')}</p>
         <p class="small">${escape(join([order.takenBy && `Served by ${order.takenBy}`, `Printed ${formatTime(printed)}`], ' · '))}</p>
-        ${receipt.showVerificationQr === true ? invoiceVerification(order) : ''}
+        ${receiptHeader.showVerificationQr === true ? invoiceVerification(order) : ''}
       </div>`
     : '';
 
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Order #${escape(String(order.dailyToken))}</title><style>${STYLES}</style></head>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Order #${escape(String(order.dailyToken))}</title><style>${STYLES}${width === 32 ? 'body, .receipt-sheet { width: 48mm; font-size: 12px; } .num { padding-left: 1mm; } .receipt { --u: calc(48mm / 440); font-size: calc(23 * var(--u)); } .receipt col:nth-child(1) { width: 40%; } .receipt col:nth-child(3) { width: 21%; } .receipt col:nth-child(4) { width: 28%; } .receipt th { font-size: calc(17 * var(--u)); }' : ''} td:first-child { overflow-wrap: anywhere; } .line span:last-child { overflow-wrap: anywhere; min-width: 0; }</style></head>
     <body class="${kind}">
       <div class="head center">${header.filter(Boolean).join('')}</div>
       <hr class="rule">
@@ -168,11 +199,12 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt') {
 }
 
 export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
-  const html = buildPrintHtml(order, kind);
+  const paper = getBrowserPaperWidth();
+  const html = buildPrintHtml(order, kind, paper === '58' ? 32 : 48);
   // A hidden frame rather than a new window: no pop-up blocker, and it works in the installed app.
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:80mm;height:1px;border:0;visibility:hidden';
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${paper}mm;height:1px;border:0;visibility:hidden`;
   frame.srcdoc = html;
   frame.addEventListener('load', () => {
     const doc = frame.contentDocument;
@@ -180,7 +212,7 @@ export default function printOrder(order: Order, kind: 'kitchen' | 'receipt') {
     void doc.fonts.ready.then(() => {
       const heightMm = Math.ceil((doc.body.getBoundingClientRect().height * 25.4) / 96) + 1;
       const page = doc.createElement('style');
-      page.textContent = '@page { size: 80mm ' + heightMm + 'mm; margin: 0; }';
+      page.textContent = `@page { size: ${paper}mm ${heightMm}mm; margin: 0; }`;
       doc.head.appendChild(page);
       frame.contentWindow?.addEventListener('afterprint', () => frame.remove(), { once: true });
       frame.contentWindow?.print();
