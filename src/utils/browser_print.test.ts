@@ -1,0 +1,26 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from 'vitest';
+import { getBrowserPaperWidth, setBrowserPaperWidth } from './browser_paper_width';
+import printOrder from './print_order';
+import type Order from '../types/order';
+
+afterEach(() => { localStorage.clear(); document.body.replaceChildren(); });
+
+it.each(['58', '80'] as const)('uses the %s mm roll for both the print frame and the print dialog', async width => {
+  expect(getBrowserPaperWidth()).toBe('80');
+  setBrowserPaperWidth(width);
+  const order = { dailyToken: 3, type: 'takeaway', createdAt: '2026-12-09T12:00:00Z', items: [] } as unknown as Order;
+  printOrder(order, 'kitchen');
+  const frame = document.querySelector('iframe')!;
+  const doc = frame.contentDocument!;
+  const win = frame.contentWindow!;
+  expect(frame.style.width).toBe(width + 'mm');
+  Object.defineProperty(doc, 'fonts', { value: { ready: Promise.resolve() } });
+  const print = vi.spyOn(win, 'print').mockImplementation(() => {});
+  frame.dispatchEvent(new Event('load'));
+  await Promise.resolve();
+  expect(doc.head.textContent).toContain('@page { size: ' + width + 'mm ');
+  expect(print).toHaveBeenCalledTimes(1);
+  win.dispatchEvent(new Event('afterprint'));
+  expect(document.querySelector('iframe')).toBeNull();
+});
