@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import toast from '../utils/toast';
+import WINDOWS_APP_URL from '../constants/windows_app_url';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -10,8 +11,11 @@ interface InstallPromotionProps {
   active: boolean;
 }
 
-/** Offers the browser's native PWA install prompt through Restora's shared toast UI. */
+/** Promotes the Windows desktop app or the browser's PWA install prompt through the shared toast. */
 export default function InstallPromotion({ active }: InstallPromotionProps) {
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform;
+  const windows = platform ? platform === 'Windows' : /Windows NT/i.test(navigator.userAgent);
+  const native = '__TAURI_INTERNALS__' in window;
   const [state, setState] = useState({
     prompt: null as BeforeInstallPromptEvent | null,
     installed: window.matchMedia?.('(display-mode: standalone)').matches === true || (navigator as Navigator & { standalone?: boolean }).standalone === true,
@@ -23,7 +27,7 @@ export default function InstallPromotion({ active }: InstallPromotionProps) {
     const isStandalone = () => media?.matches === true || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const beforeInstall = (event: Event) => {
       event.preventDefault();
-      if (isStandalone()) return;
+      if (windows || native || isStandalone()) return;
       setState((current) => ({ ...current, prompt: event as BeforeInstallPromptEvent, installed: false, shown: false }));
     };
     const installed = () => setState((current) => ({ ...current, prompt: null, installed: true }));
@@ -37,10 +41,20 @@ export default function InstallPromotion({ active }: InstallPromotionProps) {
       window.removeEventListener('appinstalled', installed);
       media?.removeEventListener('change', displayModeChanged);
     };
-  }, []);
+  }, [windows, native]);
 
   useEffect(() => {
-    if (!active || !state.prompt || state.installed || state.shown) return;
+    if (!active || native || state.installed || state.shown) return;
+
+    if (windows) {
+      toast.info('Get Restora POS for Windows with built-in printing.', {
+        label: 'Microsoft Store',
+        onClick: () => { window.open(WINDOWS_APP_URL, '_blank', 'noopener,noreferrer'); },
+      });
+      setState((current) => ({ ...current, shown: true }));
+      return;
+    }
+    if (!state.prompt) return;
 
     const deferred = state.prompt;
     const install = async () => {
@@ -59,7 +73,7 @@ export default function InstallPromotion({ active }: InstallPromotionProps) {
       onClick: () => void install(),
     });
     setState((current) => ({ ...current, shown: true }));
-  }, [active, state.prompt, state.installed, state.shown]);
+  }, [active, native, windows, state.prompt, state.installed, state.shown]);
 
   return null;
 }
