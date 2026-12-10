@@ -33,9 +33,34 @@ afterEach(() => {
   cleanup();
   useToastStore.getState().toasts.forEach(({ id }) => useToastStore.getState().dismiss(id));
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('InstallPromotion', () => {
+  it('offers the Microsoft Store on Windows without waiting for a PWA event', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const { rerender } = renderPromotion(false);
+    expect(screen.queryByRole('button', { name: 'Microsoft Store' })).toBeNull();
+    rerender(<><ToastContainer /><InstallPromotion active /></>);
+    const prompt = vi.fn(async () => {});
+    const event = dispatchInstallPrompt(prompt);
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Microsoft Store' }));
+    expect(open).toHaveBeenCalledWith('https://apps.microsoft.com/detail/9N7V9CQFPB4H', '_blank', 'noopener,noreferrer');
+    expect(prompt).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Microsoft Store' })).toBeNull();
+  });
+
+  it('does not advertise installation inside the native desktop app', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+    vi.stubGlobal('__TAURI_INTERNALS__', {});
+    renderPromotion();
+    dispatchInstallPrompt(vi.fn(async () => {}));
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
+
   it('waits for the app to finish loading, then shows the shared install toast', () => {
     const { rerender } = renderPromotion(false);
     const prompt = vi.fn(async () => {});
