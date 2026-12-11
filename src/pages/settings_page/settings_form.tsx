@@ -68,7 +68,7 @@ export default function SettingsForm({ settings, section, onSaved }: SettingsFor
 
         return (
           <div className="flex gap-6 flex-wrap">
-            <SectionCard className='flex-1' wide title="Restaurant details">
+            <SectionCard className='flex-1' wide title="Restaurant details" footer={footer}>
               <RestaurantFields {...props} />
               {error}
             </SectionCard>
