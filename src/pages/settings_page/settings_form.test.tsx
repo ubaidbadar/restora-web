@@ -17,7 +17,7 @@ it('previews restaurant and invoice edits and keeps them available after a faile
   render(<SettingsForm section="restaurant" settings={settings} onSaved={onSaved} />);
   const save = screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText('Restaurant name'), { target: { value: 'Updated Grill' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Restaurant name' }), { target: { value: 'Updated Grill' } });
   fireEvent.change(screen.getByLabelText('Closing line'), { target: { value: 'Visit again' } });
   const html = screen.getByTitle('Receipt preview').getAttribute('srcdoc');
   expect(html).toContain('Updated Grill');
@@ -28,5 +28,5 @@ it('previews restaurant and invoice edits and keeps them available after a faile
   expect(screen.getByDisplayValue('Visit again')).toBeTruthy();
   fireEvent.click(save);
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(settings));
-  expect(api.patch).toHaveBeenLastCalledWith('/settings', { restaurantName: 'Updated Grill', receipt: { ntn: '', strn: '', footer: 'Visit again', showVerificationQr: false } });
+  expect(api.patch).toHaveBeenLastCalledWith('/settings', { restaurantName: 'Updated Grill', receipt: { footer: 'Visit again' } });
 });

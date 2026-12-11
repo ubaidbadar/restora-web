@@ -23,19 +23,30 @@ interface SettingsFormProps {
 }
 
 export default function SettingsForm({ settings, section, onSaved }: SettingsFormProps) {
+  const receiptDefaults = { ntn: '', strn: '', footer: '', showVerificationQr: false, ...settings.receipt };
+
   return (
     <Form
       schema={schemas[section]}
-      defaultValues={{ ...settings, receipt: { ntn: '', strn: '', footer: '', showVerificationQr: false, ...settings.receipt } }}
+      defaultValues={{ ...settings, receipt: receiptDefaults }}
       noValidate
-      onSubmit={({ data, onSuccess, onError }) => {
-        // The API treats an omitted logo as unchanged and null as a removal.
+      onSubmit={({ data, onSuccess, onError, onReset }) => {
+        let changes = data;
         if (section === 'restaurant') {
-          if (data.logo === settings.logo) delete data.logo;
-          else data.logo ??= null;
+          const receipt = Object.fromEntries(
+            (Object.keys(receiptDefaults) as (keyof typeof receiptDefaults)[])
+              .filter((key) => data.receipt?.[key] !== receiptDefaults[key])
+              .map((key) => [key, data.receipt?.[key]]),
+          );
+          changes = {
+            ...(data.restaurantName !== settings.restaurantName && { restaurantName: data.restaurantName }),
+            ...(data.logo !== settings.logo && { logo: data.logo ?? null }),
+            ...(Object.keys(receipt).length > 0 && { receipt }),
+          };
+          if (!Object.keys(changes).length) return onReset();
         }
         return api
-          .patch('/settings', data)
+          .patch('/settings', changes)
           .then((res) => {
             onSuccess('');
             toast.success('Settings saved');
@@ -59,7 +70,7 @@ export default function SettingsForm({ settings, section, onSaved }: SettingsFor
         return (
           <div className="@container">
             <div className="grid items-start gap-6 @min-[42rem]:grid-cols-[minmax(0,1fr)_minmax(22.5rem,0.85fr)]">
-              <div className="@container flex min-w-0 flex-col gap-6">
+              <fieldset disabled={props.loading} className="@container flex min-w-0 flex-col gap-6">
                 <SectionCard title="Restaurant details">
                   <RestaurantFields {...props} />
                 </SectionCard>
@@ -67,7 +78,7 @@ export default function SettingsForm({ settings, section, onSaved }: SettingsFor
                   <InvoiceFields {...props} />
                   {error}
                 </SectionCard>
-              </div>
+              </fieldset>
               <SectionCard title="Invoice preview" flush>
                 <ReceiptPreview control={props.control} />
               </SectionCard>
