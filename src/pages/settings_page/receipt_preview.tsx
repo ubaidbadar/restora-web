@@ -86,19 +86,19 @@ export default function ReceiptPreview({ control }: { control: Control<FieldValu
   }, []);
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
       <div className="grid grid-cols-2 gap-3 text-sm">
         <Select className="min-w-0" label="Sample payment" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}
           options={PAYMENT_METHODS.map(value => ({ value, label: PAYMENT_LABELS[value] }))} />
         <Select className="min-w-0" label="Paper width" value={paper} onChange={event => setPaper(event.target.value as BrowserPaperWidth)}
           options={[{ value: '80', label: '80 mm' }, { value: '58', label: '58 mm' }]} />
       </div>
-      <div className="flex justify-center rounded-control border border-border bg-sunken px-2 py-5">
+      <div className="flex justify-center rounded-control border border-border bg-sunken p-2 min-h-125">
         <iframe
           ref={frameRef}
           title="Receipt preview"
           sandbox="allow-same-origin"
-          srcDoc={html.replace('</head>', '<style>html { background: white; overflow: hidden; } body { max-width: 100%; overflow-wrap: anywhere; }</style></head>')}
+          srcDoc={html.replace('</head>', '<style>html { background: white; overflow: hidden; border-radius: 4px; padding-top: 16px } body { max-width: 100%; overflow-wrap: anywhere; min-height: 500px }</style></head>')}
           className={`block max-w-full shrink-0 shadow-card ${paper === '80' ? 'w-[80mm]' : 'w-[58mm]'}`}
         />
       </div>
