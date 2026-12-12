@@ -1,3 +1,4 @@
+import { getReceiptLayout } from './browser_paper_width';
 import api from '../config/api';
 import type Order from '../types/order';
 import useOutboxStore from '../store/outbox_store';
@@ -10,16 +11,38 @@ export default async function printSlip(order: Order, kind: 'kitchen' | 'receipt
     printOrder(order, kind);
     return;
   }
+  let accepted = false;
   try {
-    const { data } = await api.post<{ queued: number }>('/print-jobs', { orderId: order._id, kind });
+    const layout = kind === 'receipt' ? { layout: getReceiptLayout() } : {};
+    const { data } = await api.post<{ queued: number; jobIds?: string[] }>('/print-jobs', { orderId: order._id, kind, ...layout });
     if (data.queued > 0) {
-      toast.success('Print job queued for Restora PC');
+      accepted = true;
+      toast.info('Queued · Waiting for Restora PC');
+      if (!data.jobIds?.length) {
+        toast.warning('Desktop confirmation unavailable. Check the printer before reprinting.');
+        return;
+      }
+      for (const delay of [2500, 3500, 5000]) {
+        await new Promise(resolve => setTimeout(resolve, delay));
+        const result = await api.get<{ status: string }>('/print-jobs/status', {
+          params: { ids: data.jobIds.join(',') }, timeout: 4000,
+        });
+        if (result.data.status === 'submitted') {
+          toast.success('Submitted to Windows. Check printer output.');
+          return;
+        }
+        if (result.data.status === 'failed') break;
+      }
+      toast.warning('Desktop printing unconfirmed. Check the printer first to avoid a duplicate.', {
+        label: 'Print in browser', onClick: () => printOrder(order, kind),
+      });
       return;
     }
     printOrder(order, kind);
   } catch (error) {
     const status = (error as { response?: { status?: number } })?.response?.status;
-    if (status === 409) {
+    if (!accepted && status === 409) {
+      toast.warning('No online desktop printer available. Opening browser printing.');
       printOrder(order, kind);
       return;
     }
