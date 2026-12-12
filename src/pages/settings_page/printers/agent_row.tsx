@@ -1,7 +1,6 @@
 import type MenuCategory from '../../../types/menu_category';
 import type PrintAgent from '../../../types/print_agent';
 import Badge from '../../../ui/badge';
-import minutesSince from '../../../utils/minutes_since';
 import BranchName from '../devices/branch_name';
 import PrinterRow from './printer_row';
 
@@ -11,7 +10,7 @@ export default function AgentRow({ agent, now, categories, onSaved }: {
   categories: MenuCategory[];
   onSaved: (agent: PrintAgent) => void;
 }) {
-  const online = !!agent.lastSeenAt && minutesSince(agent.lastSeenAt) < 2;
+  const online = !!agent.lastSeenAt && now - Date.parse(agent.lastSeenAt) <= 60_000;
   return (
     <li className="py-3">
       <div className="flex items-center gap-2 px-5 sm:px-6">

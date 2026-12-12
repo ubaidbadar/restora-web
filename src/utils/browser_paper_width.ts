@@ -13,3 +13,18 @@ export function getBrowserPaperWidth(): BrowserPaperWidth {
 export function setBrowserPaperWidth(width: BrowserPaperWidth) {
   localStorage.setItem(storageKey, width);
 }
+
+export type ReceiptLayout = 'light' | 'professional';
+const layoutKey = 'restora-receipt-layout';
+
+export function getReceiptLayout(): ReceiptLayout {
+  try {
+    return localStorage.getItem(layoutKey) === 'professional' ? 'professional' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+export function setReceiptLayout(layout: ReceiptLayout) {
+  localStorage.setItem(layoutKey, layout);
+}

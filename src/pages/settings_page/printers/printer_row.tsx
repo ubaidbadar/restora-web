@@ -24,6 +24,7 @@ function summary(printer: Printer, categories: MenuCategory[]) {
   return [
     printer.prints.includes('kitchen') && `Kitchen slips${names.length ? ` (${names.join(', ')})` : ''}`,
     printer.prints.includes('receipt') && 'Receipts',
+    printer.width === 32 ? '58 mm' : '80 mm',
     !printer.prints.length && 'Not used yet',
   ]
     .filter(Boolean)
@@ -36,17 +37,18 @@ export default function PrinterRow({ agent, now, printer, categories, onSaved }:
     <li className="flex min-h-14 items-center justify-between gap-2 py-2 ps-5 pe-3 sm:ps-6 sm:pe-4">
       <span className="min-w-0">
         <span className="flex items-center gap-2">
-          <bdi className="truncate font-medium text-ink">{printer.systemName}</bdi>
+          <bdi className="truncate font-medium text-ink">{printer.label || printer.systemName}</bdi>
           {health && <Badge variant={health.variant}>{health.label}</Badge>}
         </span>
+        {printer.label && printer.label !== printer.systemName && <bdi className="block break-all text-sm text-muted">{printer.systemName}</bdi>}
         <span className="block truncate text-sm text-muted">{summary(printer, categories)}</span>
       </span>
       <FormDrawer
         title={printer.systemName}
         schema={printerSchema}
-        defaultValues={{ prints: printer.prints, categoryIds: printer.categoryIds }}
+        defaultValues={{ label: printer.label, width: printer.width, prints: printer.prints, categoryIds: printer.categoryIds }}
         onSave={(values) =>
-          api.patch(`/print-agents/${agent._id}/printers/${encodeURIComponent(printer.systemName)}`, { ...values, label: printer.label, width: printer.width, copies: printer.copies }).then((res) => {
+          api.patch(`/print-agents/${agent._id}/printers/${encodeURIComponent(printer.systemName)}`, { ...printerSchema.parse(values), copies: printer.copies }).then((res) => {
             onSaved(res.data);
             toast.success('Printer saved');
           })
