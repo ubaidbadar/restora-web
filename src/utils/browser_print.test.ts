@@ -16,11 +16,12 @@ it.each(['58', '80'] as const)('uses the %s mm roll for both the print frame and
   const win = frame.contentWindow!;
   expect(frame.style.width).toBe(width + 'mm');
   Object.defineProperty(doc, 'fonts', { value: { ready: Promise.resolve() } });
+  // jsdom has no layout engine. A 96px receipt plus the 2mm feed is 27.4mm.
+  vi.spyOn(doc.body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 180, 96));
   const print = vi.spyOn(win, 'print').mockImplementation(() => {});
   frame.dispatchEvent(new Event('load'));
-  await Promise.resolve();
-  expect(doc.head.textContent).toContain('@page { size: ' + width + 'mm ');
-  expect(print).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+  expect(doc.head.textContent).toContain('@page { size: ' + width + 'mm 27.4mm;');
   win.dispatchEvent(new Event('afterprint'));
   expect(document.querySelector('iframe')).toBeNull();
 });
