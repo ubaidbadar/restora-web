@@ -78,7 +78,7 @@ const IFRAME = ({ html }: { html: string }) => {
     };
   }, []);
   return (
-    <div className="flex-1 rounded-control border border-border pb-2 pt-4">
+    <div className="flex-1 rounded-controlpb-2 pt-4 mx-auto">
       <iframe
         ref={frameRef}
         title="Receipt preview"
@@ -118,29 +118,29 @@ export default function ReceiptPreview({ control }: { control: Control<FieldValu
     <SectionCard
       title="Invoice preview"
       flush
-      action={(
-        <Button
-          variant="primaryLink"
-          onClick={printSample}
-        >Print sample</Button>
-      )}
+      className="flex-col flex [&>div]:flex-1 [&>div]:flex [&>div]:flex-col"
     >
-      <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+      <div className="text-sm grid grid-cols-2 gap-4 p-4 pb-6 border-b border-border">
+        <div className="col-span-2">
           <Select className="min-w-0" label="Sample payment" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}
             options={PAYMENT_METHODS.map(value => ({ value, label: PAYMENT_LABELS[value] }))} />
-        <div className="text-sm grid grid-cols-2 gap-4">
-          <Select className="min-w-0" label="Paper width" value={paper} onChange={event => {
-            const width = event.target.value as BrowserPaperWidth;
-            try { setBrowserPaperWidth(width); setPaper(width); } catch { toast.error('Could not save paper width.'); }
-          }}
-            options={[{ value: '80', label: '80 mm' }, { value: '58', label: '58 mm' }]} />
-          <Select className="min-w-0" label="Receipt style" value={layout} onChange={event => {
-            const style = event.target.value as ReceiptLayout;
-            try { setReceiptLayout(style); setLayout(style); } catch { toast.error('Could not save receipt style.'); }
-          }} options={[{ value: 'light', label: 'Light' }, { value: 'professional', label: 'Professional' }]} />
         </div>
-        <IFRAME html={html} />
+        <Select className="min-w-0" label="Paper width" value={paper} onChange={event => {
+          const width = event.target.value as BrowserPaperWidth;
+          try { setBrowserPaperWidth(width); setPaper(width); } catch { toast.error('Could not save paper width.'); }
+        }}
+          options={[{ value: '80', label: '80 mm' }, { value: '58', label: '58 mm' }]} />
+        <Select className="min-w-0" label="Receipt style" value={layout} onChange={event => {
+          const style = event.target.value as ReceiptLayout;
+          try { setReceiptLayout(style); setLayout(style); } catch { toast.error('Could not save receipt style.'); }
+        }} options={[{ value: 'light', label: 'Light' }, { value: 'professional', label: 'Professional' }]} />
       </div>
+      <IFRAME html={html} />
+      <footer className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-card border-t border-border bg-surface px-5 mt-5 py-3 sm:px-6 lg:bottom-0">
+        <Button
+          onClick={printSample}
+        >Print sample</Button>
+      </footer>
     </SectionCard>
   );
 }

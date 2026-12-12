@@ -8,7 +8,6 @@ import toast from '../../utils/toast';
 import ReceiptPreview from './receipt_preview';
 import RestaurantFields from './restaurant_fields';
 import SaveBar from './save_bar';
-import Button from '../../ui/button';
 
 const schemas = {
   restaurant: settingsSchema.pick({ restaurantName: true, logo: true, receipt: true }),
@@ -68,7 +67,7 @@ export default function SettingsForm({ settings, section, onSaved }: SettingsFor
         }
 
         return (
-          <div className="flex flex-col md:flex-row gap-6">
+          <div className="flex flex-col xl:flex-row lg:flex-col md:flex-row gap-6">
             <SectionCard className='flex-1' wide title="Restaurant details" footer={footer}>
               <RestaurantFields {...props} />
               {error}
