@@ -10,6 +10,7 @@ import Select from '../../ui/select';
 import useReceiptShortcut from '../../hooks/useReceiptShortcut';
 import toast from '../../utils/toast';
 import { buildPrintHtml, printDocument, rollHeightMm } from '../../utils/print_order';
+import SectionCard from '../../components/section_card';
 
 /** An example bill to judge the layout with. It is always labelled SAMPLE. */
 const EXAMPLE: Order = {
@@ -98,34 +99,44 @@ export default function ReceiptPreview({ control }: { control: Control<FieldValu
   }, []);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 text-sm">
-        <Select className="min-w-0" label="Sample payment" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}
-          options={PAYMENT_METHODS.map(value => ({ value, label: PAYMENT_LABELS[value] }))} />
-        <Select className="min-w-0" label="Paper width" value={paper} onChange={event => {
-          const width = event.target.value as BrowserPaperWidth;
-          try { setBrowserPaperWidth(width); setPaper(width); } catch { toast.error('Could not save paper width.'); }
-        }}
-          options={[{ value: '80', label: '80 mm' }, { value: '58', label: '58 mm' }]} />
-        <Select className="min-w-0" label="Receipt style" value={layout} onChange={event => {
-          const style = event.target.value as ReceiptLayout;
-          try { setReceiptLayout(style); setLayout(style); } catch { toast.error('Could not save receipt style.'); }
-        }} options={[{ value: 'light', label: 'Light' }, { value: 'professional', label: 'Professional' }]} />
-      </div>
-      <div className="rounded-control border border-border bg-sunken p-2">
-        <div className="flex justify-center overflow-hidden">
-          <iframe
-            ref={frameRef}
-            title="Receipt preview"
-            tabIndex={-1}
-            sandbox="allow-same-origin"
-            srcDoc={html}
-            className={`pointer-events-none block origin-top shrink-0 border-0 shadow-card ${paper === '80' ? 'w-[80mm]' : 'w-[58mm]'}`}
-          />
+    <SectionCard
+      title="Invoice preview"
+      flush
+      action={(
+        <Button
+          variant="primaryLink"
+          onClick={printSample}
+        >Print sample</Button>
+      )}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
+        <div className="text-sm grid grid-cols-3 gap-4">
+          <Select className="min-w-0" label="Sample payment" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}
+            options={PAYMENT_METHODS.map(value => ({ value, label: PAYMENT_LABELS[value] }))} />
+          <Select className="min-w-0" label="Paper width" value={paper} onChange={event => {
+            const width = event.target.value as BrowserPaperWidth;
+            try { setBrowserPaperWidth(width); setPaper(width); } catch { toast.error('Could not save paper width.'); }
+          }}
+            options={[{ value: '80', label: '80 mm' }, { value: '58', label: '58 mm' }]} />
+          <Select className="min-w-0" label="Receipt style" value={layout} onChange={event => {
+            const style = event.target.value as ReceiptLayout;
+            try { setReceiptLayout(style); setLayout(style); } catch { toast.error('Could not save receipt style.'); }
+          }} options={[{ value: 'light', label: 'Light' }, { value: 'professional', label: 'Professional' }]} />
         </div>
+        <div className="rounded-control border border-border bg-sunken p-2">
+          <div className="flex justify-center overflow-hidden">
+            <iframe
+              ref={frameRef}
+              title="Receipt preview"
+              tabIndex={-1}
+              sandbox="allow-same-origin"
+              srcDoc={html}
+              className={`pointer-events-none block origin-top shrink-0 border-0 shadow-card ${paper === '80' ? 'w-[80mm]' : 'w-[58mm]'}`}
+            />
+          </div>
+        </div>
+        <p className="text-center text-xs text-muted">Light saves paper. Professional adds space and clearer sections. Style and browser width save on this device. Ctrl+P prints this sample.</p>
       </div>
-      <Button type="button" variant="outline" onClick={printSample}>Print sample</Button>
-      <p className="text-center text-xs text-muted">Light saves paper. Professional adds space and clearer sections. Style and browser width save on this device. Ctrl+P prints this sample.</p>
-    </div>
+    </SectionCard>
   );
 }

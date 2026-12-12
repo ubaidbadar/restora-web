@@ -61,7 +61,7 @@ export default function LogoField({ control, setValue }: FormComponentProps) {
         {logo ? <img src={logo} alt="Restaurant logo" className="size-full aspect-square object-cover object-center" /> : <Store size={28} className="text-muted" aria-hidden="true" />}
       </div>
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2">
           <Button as="label" variant="outline" icon={ImagePlus} className="cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
             {logo ? 'Change logo' : 'Upload logo'}
             <input type="file" accept="image/*" className="sr-only" onChange={pick} />
