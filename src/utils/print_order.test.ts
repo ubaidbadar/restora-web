@@ -37,6 +37,25 @@ describe('compact receipt', () => {
     expect(css).toContain('font-weight: 500;');
     expect(css).toContain('--dash: calc(5 * var(--u));');
   });
+  it('renders both approved invoice layouts from the same receipt data', () => {
+    const light = new DOMParser().parseFromString(
+      buildPrintHtml(order, 'receipt', 48, { layout: 'light', showVerificationQr: true }),
+      'text/html',
+    );
+    const professional = new DOMParser().parseFromString(
+      buildPrintHtml(order, 'receipt', 48, { layout: 'professional', showVerificationQr: true }),
+      'text/html',
+    );
+    expect(light.body.classList.contains('light')).toBe(true);
+    expect(light.querySelector('.order-details .token')?.textContent).toContain('#9');
+    expect(light.querySelector('.verification-copy')?.textContent).toContain('Scan to verify this invoice');
+    expect(professional.body.classList.contains('professional')).toBe(true);
+    expect(Array.from(professional.querySelectorAll('.meta-label'), part => part.textContent)).toEqual(['INVOICE', 'DATE', 'ORDER', 'TIME']);
+    expect(professional.querySelector('.verification-copy')?.textContent).toContain('Scan to verify this invoice');
+    expect(professional.querySelector('.grand')?.textContent).toContain('TOTAL');
+    expect(professional.querySelector('.footer')?.textContent).toContain('Powered by Restora');
+  });
+
   it('leaves ordinary unpaid invoices unmarked', () => {
     const html = buildPrintHtml({ ...order, paymentStatus: 'unpaid', paymentMethod: undefined }, 'receipt');
     const doc = new DOMParser().parseFromString(html, 'text/html');
