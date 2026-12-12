@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [typecheck, lint, test]
+        task: [typecheck, lint, "test --shard=1/2", "test --shard=2/2"]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
