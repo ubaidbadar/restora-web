@@ -34,7 +34,7 @@ The browser harness is isolated under `.github/order-page-e2e/`; its dependencie
 
 ## GitHub checks
 
-- `.github/workflows/verify.yml` is the single pull-request pipeline. It runs typecheck, lint, unit tests and the production build, then a fast Chromium-only browser smoke suite. The browser job reuses the built `dist/` artifact and deploys the Firebase PR preview only after both jobs pass. New commits to the same PR cancel stale in-progress runs.
+- `.github/workflows/verify.yml` is the single pull-request pipeline. It builds the production app alongside typecheck, lint and unit tests. Three Chromium shards test the same dist artifact across all five profiles. The Firebase PR preview waits for validation and every shard to pass. New commits to the same PR cancel stale in-progress runs.
 - `.github/workflows/order-page-browser-e2e.yml` is a manual full cross-browser run. It installs Chromium, Firefox and WebKit and executes all nine browser/device profiles. The full matrix is run locally before commits; GitHub's full matrix is reserved for an explicit manual run.
 - `.github/workflows/authenticated-browser-e2e.yml` runs nightly or manually. On a PR it is skipped unless the PR has the `run-auth-e2e` label. This test signs into the configured dev account and opens Orders/Create Order; it does not submit an order or write restaurant records. It tests the shared dev app, not the unmerged PR preview, so it is not run on every commit by default.
 - `.github/workflows/firebase-hosting-merge.yml` runs the release verification and deploys the already-built `dist/` in the same job. A failed typecheck, lint, unit test or build prevents deployment.
