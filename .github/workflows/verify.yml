@@ -15,14 +15,17 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, lint, tests and build
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [typecheck, lint, test]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-web
 
-      - run: yarn typecheck && yarn lint && yarn test
+      - run: yarn ${{ matrix.task }}
 
   build:
     runs-on: ubuntu-latest
