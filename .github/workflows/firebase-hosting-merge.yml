@@ -11,6 +11,9 @@ concurrency:
   group: firebase-release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  FIREBASE_TOOLS_VERSION: '15.39.0'
+
 jobs:
   checks:
     strategy:
@@ -56,9 +59,18 @@ jobs:
           name: restora-web-dist
           path: dist/
 
+      - name: Reuse only the pinned Firebase CLI installation
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/firebase-npm/_npx
+          key: firebase-cli-${{ runner.os }}-${{ runner.arch }}-${{ env.FIREBASE_TOOLS_VERSION }}
+
       - name: Deploy the verified build
         uses: FirebaseExtended/action-hosting-deploy@v0
+        env:
+          npm_config_cache: ${{ runner.temp }}/firebase-npm
         with:
+          firebaseToolsVersion: ${{ env.FIREBASE_TOOLS_VERSION }}
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RESTORA_LIVE }}
           channelId: live

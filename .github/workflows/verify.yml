@@ -13,6 +13,9 @@ concurrency:
   group: restora-web-pr-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  FIREBASE_TOOLS_VERSION: '15.39.0'
+
 jobs:
   verify:
     strategy:
@@ -44,14 +47,17 @@ jobs:
         with:
           name: restora-web-dist
           path: dist/
+          if-no-files-found: error
           retention-days: 1
 
   smoke:
     needs: build
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -65,7 +71,7 @@ jobs:
           path: dist/
 
       - name: Install isolated browser test harness
-        run: npm install --prefix .github/order-page-e2e --no-audit --no-fund --no-save --no-package-lock @playwright/test @axe-core/playwright
+        run: npm install --prefix .github/order-page-e2e --no-audit --no-fund --no-save --no-package-lock @playwright/test@1.66.0 @axe-core/playwright@4.14.1
 
       - name: Validate browser test discovery
         working-directory: .github/order-page-e2e
@@ -73,13 +79,17 @@ jobs:
 
       - name: Install Chromium for the fast PR smoke suite
         working-directory: .github/order-page-e2e
-        run: npx playwright install --only-shell --with-deps chromium
+        run: |
+          # Hosted Ubuntu normally includes the libraries. Retain a fallback for image changes.
+          npx playwright install --only-shell chromium
+          node -e "require('playwright').chromium.launch().then(browser => browser.close())" ||
+            npx playwright install-deps chromium
 
       - name: Run desktop, mouse-laptop, tablet and phone smoke profiles
         working-directory: .github/order-page-e2e
         run: >
           npx playwright test --config=playwright.config.cjs
-          --shard=${{ matrix.shard }}/3
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           --project=chromium-desktop
           --project=chromium-laptop-mouse
           --project=chromium-tablet
@@ -110,10 +120,19 @@ jobs:
           name: restora-web-dist
           path: dist/
 
+      - name: Reuse only the pinned Firebase CLI installation
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/firebase-npm/_npx
+          key: firebase-cli-${{ runner.os }}-${{ runner.arch }}-${{ env.FIREBASE_TOOLS_VERSION }}
+
       - name: Deploy Firebase preview after all checks pass
         if: github.event.pull_request.head.repo.full_name == github.repository
         uses: FirebaseExtended/action-hosting-deploy@v0
+        env:
+          npm_config_cache: ${{ runner.temp }}/firebase-npm
         with:
+          firebaseToolsVersion: ${{ env.FIREBASE_TOOLS_VERSION }}
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RESTORA_LIVE }}
           projectId: restora-live
