@@ -12,7 +12,7 @@ const base: Order = {
   status: 'new',
   customer: { name: 'Ahmed Raza' },
   items: [
-    { itemId: 'karahi', name: 'Chicken Karahi <Half>', sizeName: 'Half', qty: 1, price: 1400 },
+    { itemId: 'karahi', name: 'Chicken Karahi', sizeName: 'Half', qty: 1, price: 1400 },
     { itemId: 'naan', name: 'Roghni Naan', qty: 2, price: 80 },
   ],
   subtotal: 1560,
@@ -58,8 +58,7 @@ describe('centralized kitchen slip renderer', () => {
       expect(doc.body.textContent).toContain('#1');
       expect(doc.body.textContent).toContain('New Order');
       expect(doc.body.textContent).toContain('Table T1');
-      expect(doc.body.textContent).toContain('Ahmed Raza');
-      expect(doc.body.textContent).toContain('Chicken Karahi <Half>');
+      expect(doc.body.textContent).toContain('Chicken Karahi (Half)');
       if (layout === 'standard') expect(doc.body.textContent).toContain('Ahmed Raza');
       else {
         expect(doc.querySelector('.header-meta')?.textContent).toContain('Table T1');
@@ -90,7 +89,8 @@ describe('centralized kitchen slip renderer', () => {
     const doc = parse(buildKitchenPrintHtml(cancelled, 32, 'lite'));
     expect(doc.body.textContent).toContain('Cancelled · Do Not Cook');
     expect(doc.body.textContent).toContain('Cancelled');
-    expect(doc.body.textContent).toContain('Ahmed Raza');
+    expect(doc.body.textContent).not.toContain('Ahmed Raza');
+    expect(doc.body.textContent).toContain('13 Dec 2026');
     expect(doc.body.textContent).not.toContain('Cancelled by');
     expect(doc.body.textContent).not.toContain('Customer requested cancellation');
     expect(doc.querySelector('.order-number')?.classList.contains('mono')).toBe(true);
