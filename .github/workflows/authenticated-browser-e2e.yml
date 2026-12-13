@@ -32,9 +32,9 @@ jobs:
       RESTORA_E2E_BASE_URL: ${{ inputs.base_url || secrets.RESTORA_E2E_BASE_URL || 'https://dev-app.restora.live' }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: '22'
 
@@ -55,7 +55,7 @@ jobs:
 
       - name: Install isolated Playwright harness
         working-directory: .github/authenticated-e2e
-        run: npm install --no-save --no-package-lock @playwright/test
+        run: npm install --prefix . --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.66.0
 
       - name: Validate Playwright test discovery
         working-directory: .github/authenticated-e2e
@@ -64,7 +64,7 @@ jobs:
       - name: Install Chromium
         if: steps.e2e_account.outputs.configured == 'true'
         working-directory: .github/authenticated-e2e
-        run: npx playwright install --with-deps chromium
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
 
       - name: Run authenticated desktop and phone journeys
         if: steps.e2e_account.outputs.configured == 'true'
@@ -73,7 +73,7 @@ jobs:
 
       - name: Upload HTML report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: authenticated-browser-e2e-${{ github.run_number }}
           path: .github/authenticated-e2e/playwright-report

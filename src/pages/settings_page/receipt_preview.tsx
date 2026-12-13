@@ -9,7 +9,8 @@ import type PaymentMethod from '../../types/payment_method';
 import Select from '../../ui/select';
 import useReceiptShortcut from '../../hooks/useReceiptShortcut';
 import toast from '../../utils/toast';
-import { buildPrintHtml, printDocument, rollHeightMm } from '../../utils/print_order';
+import { buildPrintHtml, rollHeightMm } from '../../utils/print_order';
+import printSampleReceipt from '../../utils/print_sample_receipt';
 import SectionCard from '../../components/section_card';
 
 /** An example bill to judge the layout with. It is always labelled SAMPLE. */
@@ -37,7 +38,6 @@ const EXAMPLE: Order = {
   // Shaped like a real code so the QR takes its real room, and readable as an example if scanned.
   verificationCode: 'EXAMPLE_NOT_A_REAL_QR_',
 };
-
 
 const IFRAME = ({ html }: { html: string }) => {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -78,7 +78,7 @@ const IFRAME = ({ html }: { html: string }) => {
     };
   }, []);
   return (
-    <div className="flex-1 rounded-controlpb-2 pt-4 mx-auto">
+    <div className="flex-1 rounded-control pb-2 pt-4 mx-auto">
       <iframe
         ref={frameRef}
         title="Receipt preview"
@@ -87,8 +87,8 @@ const IFRAME = ({ html }: { html: string }) => {
         srcDoc={html}
       />
     </div>
-  )
-}
+  );
+};
 
 /** The customer receipt as the form stands, saved or not. */
 export default function ReceiptPreview({ control }: { control: Control<FieldValues> }) {
@@ -96,6 +96,7 @@ export default function ReceiptPreview({ control }: { control: Control<FieldValu
   const [paper, setPaper] = useState(getBrowserPaperWidth);
   const [layout, setLayout] = useState(getReceiptLayout);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
+  const [printing, setPrinting] = useState(false);
   const [openedAt] = useState(() => new Date().toISOString());
   const [restaurant, logo, ntn, strn, footer, showVerificationQr, rates] = useWatch({
     control,
@@ -103,16 +104,20 @@ export default function ReceiptPreview({ control }: { control: Control<FieldValu
   });
   const taxRate = Number(rates?.[paymentMethod]) || 0;
   const tax = Math.round((EXAMPLE.subtotal * taxRate) / 100);
-  const html = buildPrintHtml(
-    { ...EXAMPLE, paymentMethod, createdAt: openedAt, taxRate, tax, total: EXAMPLE.subtotal + tax },
-    'receipt',
-    paper === '80' ? 48 : 32,
-    { restaurant, logo, ntn, strn, footer, showVerificationQr, layout },
-  );
+  const sampleOrder = { ...EXAMPLE, paymentMethod, createdAt: openedAt, taxRate, tax, total: EXAMPLE.subtotal + tax };
+  const header = { restaurant, logo, ntn, strn, footer, showVerificationQr, layout };
+  const html = buildPrintHtml(sampleOrder, 'receipt', paper === '80' ? 48 : 32, header);
 
-  const printSample = () => printDocument(html, paper);
+  const printSample = async () => {
+    if (printing) return;
+    setPrinting(true);
+    try {
+      await printSampleReceipt({ html, paper, order: sampleOrder, header });
+    } finally {
+      setPrinting(false);
+    }
+  };
   useReceiptShortcut(printSample);
-
 
   return (
     <SectionCard
@@ -138,8 +143,12 @@ export default function ReceiptPreview({ control }: { control: Control<FieldValu
       <IFRAME html={html} />
       <footer className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-card border-t border-border bg-surface px-5 mt-5 py-3 sm:px-6 lg:bottom-0">
         <Button
+          type="button"
+          disabled={printing}
           onClick={printSample}
-        >Print sample</Button>
+        >
+          {printing ? 'Printing sample…' : 'Print sample'}
+        </Button>
       </footer>
     </SectionCard>
   );
