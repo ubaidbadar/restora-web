@@ -528,7 +528,6 @@ html, body {
 
 .light .print-meta {
   font-size: 8px;
-  white-space: nowrap;
 }
 
 .professional .print-meta {
@@ -596,8 +595,8 @@ body {
 
 .qr-box svg { width: 72px; height: 72px; }
 .light .qr-box svg { width: 48px; height: 48px; }
-.light .print-meta { white-space: normal; text-align: right; max-width: 45%; }
-.light .print-meta span { white-space: nowrap; }
+.professional .meta-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.print-meta { flex-shrink: 0; white-space: nowrap; }
 
 /* Preserve readable amounts and a square QR on narrow rolls. */
 body.narrow { width: 58mm; }
@@ -612,5 +611,5 @@ body.narrow { width: 58mm; }
 .narrow .paid-stamp-title { font-size: 15px; }
 .narrow .paid-stamp-method { font-size: 8px; letter-spacing: .08em; }
 .narrow .footer { flex-wrap: wrap; }
-.narrow .print-meta { max-width: 100%; }
+.professional.narrow .print-meta { flex-wrap: wrap; gap: 4px; }
 `;

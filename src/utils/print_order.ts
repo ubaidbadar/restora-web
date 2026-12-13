@@ -105,6 +105,9 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt', width:
   if (address) detailEntries.push(['Address', address]);
   if (order.rider) detailEntries.push(['Rider', order.rider]);
 
+  const servedBy = order.takenBy?.trim();
+  if (isReceipt && servedBy) detailEntries.push(['Served by', servedBy]);
+
   const token = '#' + escape(String(order.dailyToken));
   const rows = order.items.map(item => {
     const description = lineDetails(item);
@@ -171,10 +174,9 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt', width:
     order.serviceCharge ? summary(order.serviceChargeType === 'percentage' ? 'Service charge (' + escape(String(order.serviceChargeValue)) + '%)' : 'Service charge', formatRs(order.serviceCharge)) : '',
   ].filter(Boolean).join('');
   const printedTime = formatTime(new Date().toISOString()).toUpperCase();
-  const servedBy = order.takenBy ? 'Served by ' + typed(order.takenBy) + ' · ' : '';
   const printMeta = professional
-    ? `<div class="print-meta"><span class="mono">${servedBy}Printed ${printedTime}</span><span>Powered by Restora</span></div>`
-    : `<div class="print-meta mono">${servedBy}<span>${printedTime} · Restora</span></div>`;
+    ? `<div class="print-meta"><span class="mono">Printed ${printedTime}</span><span>Powered by Restora</span></div>`
+    : `<div class="print-meta mono">${printedTime} · Restora</div>`;
   const layout = professional ? 'professional' : 'light';
   return documentHtml(layout + (width === 32 ? ' narrow' : ''), invoiceStyles, `
     <article class="receipt" aria-label="Invoice">

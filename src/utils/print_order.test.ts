@@ -63,3 +63,20 @@ describe('compact receipt', () => {
     }
   });
 });
+
+describe.each(['light', 'professional'] as const)('%s served by', layout => {
+  it.each([32, 48] as const)('keeps the staff name in order details and out of the footer at width %i', width => {
+    const staff = '  A & B <Shift>  ';
+    const render = (takenBy?: string) => new DOMParser().parseFromString(
+      buildPrintHtml({ ...order, takenBy }, 'receipt', width, { layout }), 'text/html',
+    );
+    const doc = render(staff);
+    expect(doc.querySelector('.meta-section')?.textContent).toContain('Served by' + staff.trim());
+    expect(doc.querySelector('.footer')?.textContent).not.toContain('Served by');
+    expect(doc.querySelector('.print-meta')?.textContent).toMatch(layout === 'light'
+      ? /^\d{1,2}:\d{2} [AP]M · Restora$/
+      : /^Printed \d{1,2}:\d{2} [AP]MPowered by Restora$/);
+    for (const blank of [undefined, '   ']) expect(render(blank).body.textContent).not.toContain('Served by');
+    expect(buildPrintHtml({ ...order, takenBy: staff }, 'kitchen')).not.toContain('Served by');
+  });
+});
