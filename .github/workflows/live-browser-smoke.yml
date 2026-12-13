@@ -24,9 +24,9 @@ jobs:
         with:
           node-version: "22"
       - name: Install isolated Playwright test harness
-        run: npm init -y && npm install --no-save @playwright/test
+        run: npm install --prefix . --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.66.0
       - name: Install headless Chromium
-        run: npx playwright install --with-deps chromium
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
       - name: Exercise signed-out live app on desktop and phone
         run: npx playwright test
       - name: Upload browser traces and screenshots

@@ -79,11 +79,7 @@ jobs:
 
       - name: Install Chromium for the fast PR smoke suite
         working-directory: .github/order-page-e2e
-        run: |
-          # Hosted Ubuntu normally includes the libraries. Retain a fallback for image changes.
-          npx playwright install --only-shell chromium
-          node -e "require('playwright').chromium.launch().then(browser => browser.close())" ||
-            npx playwright install-deps chromium
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
 
       - name: Run desktop, mouse-laptop, tablet and phone smoke profiles
         working-directory: .github/order-page-e2e
