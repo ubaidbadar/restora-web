@@ -42,7 +42,9 @@ jobs:
           - { engine: chromium, shard: '2/3', part: 2 }
           - { engine: chromium, shard: '3/3', part: 3 }
           - { engine: firefox, shard: '1/1', part: 1 }
-          - { engine: webkit, shard: '1/1', part: 1 }
+          - { engine: webkit, shard: '1/3', part: 1 }
+          - { engine: webkit, shard: '2/3', part: 2 }
+          - { engine: webkit, shard: '3/3', part: 3 }
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

@@ -27,11 +27,15 @@ test('live PWA can reload a visited sign-in screen offline', async ({ page, cont
     const registration = await navigator.serviceWorker?.getRegistration();
     return registration?.active?.state === 'activated';
   }, undefined, { timeout: 25_000 });
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  // Activation alone does not guarantee that this document is controlled.
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated',
+    undefined, { timeout: 5_000 });
   await expect(page.getByText('Welcome back to Restora.')).toBeVisible();
 
   await context.setOffline(true);
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  const offline = await page.reload({ waitUntil: 'domcontentloaded' });
+  expect(offline?.fromServiceWorker()).toBe(true);
   await expect(page.getByText('Welcome back to Restora.')).toBeVisible();
   expect(errors).toEqual([]);
 });
