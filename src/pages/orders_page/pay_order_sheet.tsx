@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import SplitPayment from './split_payment';
 import { Banknote } from 'lucide-react';
 import can from '@shared/can';
 import api from '../../config/api';
@@ -36,6 +37,7 @@ interface PaymentOptionsProps {
 function PaymentOptions({ order, onOrderUpdated, close }: PaymentOptionsProps) {
   const { taxByPaymentMethod } = useRestaurantSettings();
   const canComplete = can(useWorkplace(), 'orders:update') && order.status !== 'completed';
+  const [split, setSplit] = useState(false);
   const [markComplete, setMarkComplete] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -53,11 +55,11 @@ function PaymentOptions({ order, onOrderUpdated, close }: PaymentOptionsProps) {
     if (sync) void syncOutbox();
   };
 
-  const recordPayment = async (method: (typeof PAYMENT_METHODS)[number], paymentStatus: 'paid' | 'khata' = 'paid') => {
+  const recordPayment = async (method: (typeof PAYMENT_METHODS)[number], paymentStatus: 'paid' | 'khata' = 'paid', payments?: Order['payments']) => {
     if (submittingRef.current || order.paymentStatus !== 'unpaid' || order.status === 'cancelled' || order.status === 'pending') return;
     submittingRef.current = true;
     setSubmitting(true);
-    const body = { paymentRequestId: crypto.randomUUID(), paymentMethod: method, ...(paymentStatus === 'khata' ? { paymentStatus } : {}) };
+    const body = { paymentRequestId: crypto.randomUUID(), ...(payments ? { paymentMethod: 'split', payments } : { paymentMethod: method }), ...(paymentStatus === 'khata' ? { paymentStatus } : {}) };
     const url = `/orders/${order._id}/payment`;
     const { items, savedIds, online: connected } = useOutboxStore.getState();
     const sameOrder = (id: string) => id === order._id || savedIds[id] === order._id || savedIds[order._id] === id;
@@ -70,7 +72,7 @@ function PaymentOptions({ order, onOrderUpdated, close }: PaymentOptionsProps) {
     const queuePayment = (retryNow: boolean) => {
       const taxRate = taxByPaymentMethod[method] ?? 0;
       const totals = calcTotals(order.items, order.discount, taxRate, order.deliveryFee, order.type === 'dine_in' ? order.serviceChargeType : undefined, order.serviceChargeValue ?? 0);
-      queueOrderChange({ order, method: 'post', url, body, preview: { ...totals, taxRate, paymentMethod: method, paymentStatus } });
+      queueOrderChange({ order, method: 'post', url, body, preview: { ...totals, taxRate, paymentMethod: method, paymentStatus, payments } });
       if (markComplete && canComplete) queueCompletion(false);
       close();
       toast.warning(`Payment for order #${order.dailyToken} saved on this device. It is awaiting server confirmation.`);
@@ -115,6 +117,8 @@ function PaymentOptions({ order, onOrderUpdated, close }: PaymentOptionsProps) {
       onOrderUpdated?.(updated);
       if (completionWarning) {
         toast.warning(completionWarning);
+      } else if (payments) {
+        toast.success(`Split recorded for order #${order.dailyToken}${paymentStatus === 'khata' ? ' · Balance added to Khata' : ''}`);
       } else if (markComplete && canComplete && paymentStatus === 'khata') {
         toast.success(`Order #${order.dailyToken} added to khata and marked complete`);
       } else if (markComplete && canComplete) {
@@ -155,35 +159,44 @@ function PaymentOptions({ order, onOrderUpdated, close }: PaymentOptionsProps) {
         </div>
       )}
       {submitting && <p role="status" className="text-sm text-muted">Recording payment…</p>}
-      {PAYMENT_METHODS.map((method) => (
-        <Button
-          key={method}
-          variant="outline"
-          size="lg"
-          className="w-full"
-          disabled={submitting}
-          aria-busy={submitting}
-          onClick={() => void recordPayment(method)}
-        >
-          <span className="flex-1 text-start">{PAYMENT_LABELS[method]}</span>
-          <span className="tabular-nums">{formatRs(totalBy(method))}</span>
-        </Button>
-      ))}
-      {order.customerId && (
-        <div className="mt-2 border-t border-border pt-2">
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full"
-            disabled={submitting}
-            aria-busy={submitting}
-            onClick={() => void recordPayment('cash', 'khata')}
-          >
-            <span className="flex-1 text-start">Add to khata</span>
-            <span className="tabular-nums">{formatRs(totalBy('cash'))}</span>
-          </Button>
-        </div>
+      {split ? (
+        <SplitPayment customer={!!order.customerId} busy={submitting} rates={taxByPaymentMethod} totalBy={totalBy} save={recordPayment} />
+      ) : (
+        <>
+          {PAYMENT_METHODS.map((method) => (
+            <Button
+              key={method}
+              variant="outline"
+              size="lg"
+              className="w-full"
+              disabled={submitting}
+              aria-busy={submitting}
+              onClick={() => void recordPayment(method)}
+            >
+              <span className="flex-1 text-start">{PAYMENT_LABELS[method]}</span>
+              <span className="tabular-nums">{formatRs(totalBy(method))}</span>
+            </Button>
+          ))}
+          {order.customerId && (
+            <div className="mt-2 border-t border-border pt-2">
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full"
+                disabled={submitting}
+                aria-busy={submitting}
+                onClick={() => void recordPayment('cash', 'khata')}
+              >
+                <span className="flex-1 text-start">Add to khata</span>
+                <span className="tabular-nums">{formatRs(totalBy('cash'))}</span>
+              </Button>
+            </div>
+          )}
+        </>
       )}
+      <Button variant="ghost" disabled={submitting} onClick={() => setSplit(!split)}>
+        {split ? 'Back to single payment' : 'Split bill'}
+      </Button>
     </div>
   );
 }

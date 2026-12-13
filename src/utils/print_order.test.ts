@@ -7,6 +7,17 @@ import { buildPrintHtml } from './print_order';
 
 const order = { _id: 'qa', dailyToken: 9, type: 'takeaway', items: [{ itemId: 'd1', name: 'Karahi', qty: 1, price: 999 }], subtotal: 999, total: 999, tax: 0, taxRate: 0, paymentStatus: 'paid', paymentMethod: 'cash', createdAt: '2026-12-07T12:00:00Z', verificationCode: 'AbCdEf0123456789_-abcd' } as Order;
 describe('compact receipt', () => {
+  it('prints the paid part and remaining Khata separately without a paid stamp', () => {
+    useAuthStore.getState().setMe(sampleMe());
+    const partial: Order = { ...order, paymentStatus: 'khata', payments: [{ method: 'cash', amount: 500 }, { method: 'khata', amount: 499 }] };
+    for (const width of [32, 48] as const) {
+      const doc = new DOMParser().parseFromString(buildPrintHtml(partial, 'receipt', width), 'text/html');
+      expect(doc.body.textContent).toContain('CashRs 500');
+      expect(doc.body.textContent).toContain('Khata balanceRs 499');
+      expect(doc.querySelector('.paid-stamp-title')).toBeNull();
+    }
+  });
+
   it('prints QR only when explicitly enabled and never on kitchen slips', () => {
     for (const enabled of [undefined, false, true]) {
       const me = sampleMe();
