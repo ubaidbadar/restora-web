@@ -29,6 +29,7 @@ describe('receipt preview', () => {
     const preview = screen.getByTitle('Receipt preview').getAttribute('srcdoc');
     expect(preview).toContain('class="professional"');
     expect(preview).toContain('text-size-adjust: 100%');
+    expect(screen.getByTitle('Receipt preview').contentDocument?.documentElement.style.overflow).toBe('hidden');
     expect(rollHeightMm(96)).toBe(27.4);
     expect(rollHeightMm(96.1)).toBe(27.5);
     const shortcut = () => fireEvent.keyDown(window, { key: 'p', ctrlKey: true });
@@ -46,7 +47,6 @@ describe('receipt preview', () => {
     render(<Unsaved />);
     const html = () => screen.getByTitle('Receipt preview').getAttribute('srcdoc')!;
     expect(html()).toContain('New name');
-    expect(html()).toContain('html { overflow: hidden; }');
     expect(html()).toContain('See you soon');
     expect(html()).toContain('Tax (16%)');
     fireEvent.change(screen.getByRole('combobox', { name: 'Sample payment' }), { target: { value: 'bank' } });
