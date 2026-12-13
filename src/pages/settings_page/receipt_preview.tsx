@@ -106,9 +106,9 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
 
   return (
     <section aria-label={title} className="@container/preview min-w-0 rounded-card bg-surface shadow-card">
-      <header className="flex items-center justify-between gap-2 border-b border-border p-3 @min-[23rem]/preview:px-4">
-        <h2 className="text-heading text-ink @min-[44rem]/restaurant:sr-only">{title}</h2>
-        <div className="hidden min-w-0 flex-1 @min-[44rem]/restaurant:block">
+      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 lg:@min-[44rem]/restaurant:min-h-18 @min-[23rem]/preview:px-5">
+        <h2 className="text-heading text-ink lg:@min-[44rem]/restaurant:sr-only">{title}</h2>
+        <div className="hidden w-fit min-w-0 max-w-full lg:@min-[44rem]/restaurant:block">
           <Select variant="plain" aria-label="Print preview type" value={kind} options={previewOptions}
             onChange={event => setKind(event.target.value as PreviewKind)} />
         </div>
@@ -118,7 +118,7 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
           <span className="@max-[23rem]/preview:sr-only">{printing ? 'Printing…' : 'Print sample'}</span>
         </Button>
       </header>
-      <div className="grid min-w-0 gap-3 border-b border-border p-3 @min-[23rem]/preview:p-4">
+      <div className="grid min-w-0 gap-4 border-b border-border p-4 @min-[23rem]/preview:p-5">
         {kitchen ? (
           <Select aria-label="Sample ticket" value={ticket} options={[
               { value: 'new', label: 'New' },
@@ -146,7 +146,11 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
         {!kitchen && <Toggle label="Invoice verification QR" checked={!!showVerificationQr}
           onChange={event => setShowVerificationQr(event.target.checked)} />}
       </div>
-      <PrintPreviewFrame html={html} paper={paper} title={kitchen ? title : 'Receipt preview'} />
+      <div className="rounded-b-card bg-sunken p-3 @min-[23rem]/preview:p-4">
+        <div className="mx-auto w-full max-w-[80mm] overflow-hidden rounded-small bg-white shadow-card">
+          <PrintPreviewFrame html={html} paper={paper} title={kitchen ? title : 'Receipt preview'} />
+        </div>
+      </div>
     </section>
   );
 }
