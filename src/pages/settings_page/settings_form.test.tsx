@@ -58,7 +58,11 @@ it('previews and saves the selected kitchen layout with the restaurant settings'
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('class="header-top"');
 
   fireEvent.click(screen.getByRole('radio', { name: 'Updated' }));
-  expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('2→3');
+  const updatedBadge = new DOMParser()
+    .parseFromString(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')!, 'text/html')
+    .querySelector('.diff-tag--mod');
+  expect(updatedBadge?.getAttribute('aria-label')).toBe('Quantity changed from 2 to 3');
+  expect(updatedBadge?.querySelector('svg.qty-arrow')).not.toBeNull();
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('class="lite updated');
   fireEvent.click(screen.getByRole('radio', { name: 'Cancelled' }));
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('class="lite cancelled');
