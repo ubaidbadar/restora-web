@@ -3,6 +3,7 @@ import jakarta from './invoice/plus-jakarta-sans.woff2?inline';
 import jetbrains from './invoice/jetbrains-mono.woff2?inline';
 import { getBrowserPaperWidth, getReceiptLayout, type ReceiptLayout } from './browser_paper_width';
 import ORDER_TYPE_LABELS from '../constants/order_type_labels';
+import paymentBreakdown from './payment_breakdown';
 import PAYMENT_LABELS from '../constants/payment_labels';
 import useAuthStore from '../store/auth_store';
 import type Order from '../types/order';
@@ -124,12 +125,12 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt', width:
     professional ? meta(label, typed(value), index % 2 === 1, false) : pair(label, typed(value))).join('');
 
   const stamp = order.paymentStatus === 'paid' && !order.paymentPendingSync && !order.pendingSync && order.status !== 'cancelled' && !order.cancellation
-    ? '<div class="paid-stamp-overlay" aria-hidden="true"><span class="paid-stamp-title">PAID</span>' + (order.paymentMethod ? '<span class="paid-stamp-method">' + escape((order.paymentMethod === 'bank' ? 'Bank' : PAYMENT_LABELS[order.paymentMethod]).toUpperCase()) + '</span>' : '') + '</div>'
+    ? '<div class="paid-stamp-overlay" aria-hidden="true"><span class="paid-stamp-title">PAID</span>' + (order.paymentMethod ? '<span class="paid-stamp-method">' + escape((order.payments?.length ? 'Split' : order.paymentMethod === 'bank' ? 'Bank' : PAYMENT_LABELS[order.paymentMethod]).toUpperCase()) + '</span>' : '') + '</div>'
     : '';
   const receiptStatus = order.status === 'cancelled' || order.cancellation ? 'CANCELLED'
     : order.paymentPendingSync ? 'PAYMENT AWAITING SYNC'
     : order.pendingSync && order.paymentStatus === 'paid' ? 'ORDER AWAITING SYNC'
-    : order.paymentStatus === 'khata' ? 'ON ACCOUNT (KHATA)' : '';
+    : order.paymentStatus === 'khata' ? order.payments?.length ? 'PART PAID' : 'ON ACCOUNT (KHATA)' : '';
   const summary = (label: string, value: string) =>
     `<div class="summary-row"><span class="summary-label">${label}</span><span class="summary-value mono">${value}</span></div>`;
   const totalsRows = [
@@ -157,6 +158,7 @@ export function buildPrintHtml(order: Order, kind: 'kitchen' | 'receipt', width:
       <section class="totals-section" aria-label="Payment summary">
         ${totalsRows}
         <div class="total-row"><span class="total-label">TOTAL</span><span class="total-value mono">${formatRs(order.total)}</span></div>
+        ${order.status !== 'cancelled' ? paymentBreakdown(order.payments).map(part => summary(escape(part.label), part.value)).join('') : ''}
         ${stamp}${receiptStatus ? `<p class="status">${receiptStatus}</p>` : ''}
       </section>
       ${showVerificationQr === true ? invoiceVerification(order) : ''}
