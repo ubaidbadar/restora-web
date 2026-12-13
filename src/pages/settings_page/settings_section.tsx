@@ -1,17 +1,32 @@
 import useWorkplace from '../../hooks/useWorkplace';
 import useAuthStore from '../../store/auth_store';
-import SettingsForm, { type SettingsSectionName } from './settings_form';
+import InvoiceSettingsForm from './invoice_settings_form';
+import KitchenSettingsForm from './kitchen_settings_form';
+import SettingsForm, { type SettingsFormSectionName } from './settings_form';
+
+export type SettingsSectionName = SettingsFormSectionName | 'kitchen' | 'invoices';
 
 interface SettingsSectionProps {
   section: SettingsSectionName;
 }
 
-/**
- * The settings for the restaurant and tax sections, straight from /me (no request); the name and logo come from
- * `workplace.restaurant`.
- * Saving puts the saved settings in the store, which every screen then shows; the form starts again from them.
- */
 export default function SettingsSection({ section }: SettingsSectionProps) {
   const { settings, restaurant } = useWorkplace()!;
-  return <SettingsForm key={`${restaurant._id}-${section}`} settings={{ ...settings, restaurantName: restaurant.name, logo: restaurant.logo }} section={section} onSaved={useAuthStore.getState().setSettings} />;
+  const values = { ...settings, restaurantName: restaurant.name, logo: restaurant.logo };
+  const onSaved = useAuthStore.getState().setSettings;
+  const key = section === 'restaurant'
+    ? JSON.stringify([restaurant._id, restaurant.name, restaurant.logo])
+    : section === 'kitchen'
+      ? JSON.stringify([restaurant._id, settings.kitchen?.layout ?? 'standard'])
+      : section === 'invoices'
+        ? JSON.stringify([restaurant._id, settings.receipt ?? {}])
+        : JSON.stringify([restaurant._id, settings.taxByPaymentMethod]);
+
+  if (section === 'invoices') {
+    return <InvoiceSettingsForm key={key} settings={values} onSaved={onSaved} />;
+  }
+  if (section === 'kitchen') {
+    return <KitchenSettingsForm key={key} settings={values} onSaved={onSaved} />;
+  }
+  return <SettingsForm key={key} settings={values} section={section} onSaved={onSaved} />;
 }
