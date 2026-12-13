@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useAuthStore from '../../store/auth_store';
 import sampleMe from '../../test/sample_me';
 import { rollHeightMm } from '../../utils/print_order';
-import ReceiptPreview from './receipt_preview';
+import ReceiptPreview, { usePreviewOptions } from './receipt_preview';
 
 vi.mock('../../utils/offline_db', () => ({ default: { get: vi.fn(async () => undefined), set: vi.fn(async () => undefined), clear: vi.fn(async () => undefined) } }));
 
 function Unsaved() {
   const { control } = useForm<FieldValues>({ defaultValues: { restaurantName: 'New name', logo: '', receipt: { footer: 'See you soon' }, taxByPaymentMethod: { cash: 16, bank: 5 } } });
-  return <ReceiptPreview control={control} />;
+  return <ReceiptPreview control={control} options={usePreviewOptions()} />;
 }
 
 describe('receipt preview', () => {
