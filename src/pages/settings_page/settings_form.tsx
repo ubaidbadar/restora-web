@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { z } from 'zod';
+import { getBrowserPaperWidth, getReceiptLayout, setBrowserPaperWidth, setReceiptLayout } from '../../utils/browser_paper_width';
 import Tabs from '../../ui/tabs';
 import api from '../../config/api';
 import SectionCard from '../../components/section_card';
@@ -12,7 +14,9 @@ import RestaurantFields from './restaurant_fields';
 import SaveBar from './save_bar';
 
 const schemas = {
-  restaurant: settingsSchema.pick({ restaurantName: true, logo: true, receipt: true, kitchen: true }),
+  restaurant: settingsSchema.pick({ restaurantName: true, logo: true, receipt: true, kitchen: true }).extend({
+    printPreferences: z.object({ paper: z.enum(['58', '80']), layout: z.enum(['light', 'professional']) }),
+  }),
   tax: settingsSchema.pick({ taxByPaymentMethod: true }),
 };
 export type SettingsSectionName = keyof typeof schemas;
@@ -37,15 +41,16 @@ export default function SettingsForm({ settings, section, onSaved }: SettingsFor
   };
   const receiptDefaults = { ntn: '', strn: '', footer: '', showVerificationQr: false, ...settings.receipt };
   const kitchenDefaults = { layout: settings.kitchen?.layout ?? 'standard' as const };
+  const printPreferences = { paper: getBrowserPaperWidth(), layout: getReceiptLayout() };
 
   return (
     <Form
       key={`${settings.updatedAt}-${revision}`}
       onValidationError={section === 'restaurant' ? () => showPanel('details') : undefined}
       schema={schemas[section]}
-      defaultValues={{ ...settings, receipt: receiptDefaults, kitchen: kitchenDefaults }}
+      defaultValues={{ ...settings, receipt: receiptDefaults, kitchen: kitchenDefaults, printPreferences }}
       noValidate
-      onSubmit={({ data, onSuccess, onError, onReset }) => {
+      onSubmit={async ({ data, onSuccess, onError }) => {
         let changes = data;
         if (section === 'restaurant') {
           const receipt = Object.fromEntries(
@@ -64,16 +69,20 @@ export default function SettingsForm({ settings, section, onSaved }: SettingsFor
             ...(Object.keys(receipt).length > 0 && { receipt }),
             ...(Object.keys(kitchen).length > 0 && { kitchen }),
           };
-          if (!Object.keys(changes).length) return onReset();
         }
-        return api
-          .patch('/settings', changes)
-          .then((res) => {
-            onSuccess('');
-            toast.success('Settings saved');
-            onSaved(res.data);
-          })
-          .catch(onError);
+        try {
+          const res = Object.keys(changes).length ? await api.patch('/settings', changes) : undefined;
+          if (section === 'restaurant') {
+            if (data.printPreferences.paper !== printPreferences.paper) setBrowserPaperWidth(data.printPreferences.paper);
+            if (data.printPreferences.layout !== printPreferences.layout) setReceiptLayout(data.printPreferences.layout);
+          }
+          if (res) onSaved(res.data);
+          onSuccess('');
+          toast.success('Settings saved');
+          setRevision(n => n + 1);
+        } catch (error) {
+          onError(error);
+        }
       }}
       component={(props) => {
         const error = props.error && <p role="alert" className="mt-4 text-sm text-danger-700">{props.error}</p>;

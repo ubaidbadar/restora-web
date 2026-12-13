@@ -19,7 +19,7 @@ it('previews restaurant and invoice edits and keeps them available after a faile
   vi.mocked(api.patch).mockRejectedValueOnce(new Error('Save failed')).mockResolvedValueOnce({ data: settings });
   render(<SettingsForm section="restaurant" settings={settings} onSaved={onSaved} />);
   expect(screen.getByRole('button', { name: 'Print sample' }).getAttribute('type')).toBe('button');
-  expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' }).disabled).toBe(true);
   fireEvent.change(screen.getByRole('textbox', { name: 'Restaurant name' }), { target: { value: 'Updated Grill' } });
   fireEvent.change(screen.getByLabelText('Closing line'), { target: { value: 'Visit again' } });
   panel('Invoice');
@@ -27,6 +27,7 @@ it('previews restaurant and invoice edits and keeps them available after a faile
   fireEvent.click(screen.getByRole('radio', { name: '58 mm' }));
   fireEvent.click(screen.getByRole('radio', { name: 'Professional' }));
   expect(api.patch).not.toHaveBeenCalled();
+  expect(localStorage.getItem('restora-receipt-layout')).toBeNull();
   const html = screen.getByTitle('Receipt preview').getAttribute('srcdoc');
   expect(html).toContain('Updated Grill');
   expect(html).toContain('Visit again');
@@ -40,6 +41,8 @@ it('previews restaurant and invoice edits and keeps them available after a faile
   fireEvent.click(save);
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(settings));
   expect(api.patch).toHaveBeenLastCalledWith('/settings', { restaurantName: 'Updated Grill', receipt: { footer: 'Visit again' } });
+  expect(localStorage.getItem('restora-receipt-layout')).toBe('professional');
+  expect(localStorage.getItem('restora-browser-paper-width')).toBe('58');
 });
 
 
@@ -57,10 +60,10 @@ it('previews and saves the selected kitchen layout with the restaurant settings'
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('class="lite new');
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('class="header-top"');
 
-  fireEvent.click(screen.getByRole('radio', { name: 'Updated' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sample ticket' }), { target: { value: 'updated' } });
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('2→3');
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('class="lite updated');
-  fireEvent.click(screen.getByRole('radio', { name: 'Cancelled' }));
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sample ticket' }), { target: { value: 'cancelled' } });
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('class="lite cancelled');
   fireEvent.click(screen.getByRole('radio', { name: 'Standard' }));
   expect(screen.getByTitle('Kitchen slip preview').getAttribute('srcdoc')).toContain('class="standard cancelled');
@@ -71,7 +74,7 @@ it('previews and saves the selected kitchen layout with the restaurant settings'
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
 });
 
-it('keeps independent samples and discards only the edits to restaurant settings', () => {
+it('keeps independent samples and discards all unsaved print preferences', () => {
   render(<SettingsForm section="restaurant" settings={{ ...sampleMe().workplace!.settings, restaurantName: 'Test Grill' }} onSaved={vi.fn()} />);
   const choose = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
   const checked = (name: string) => expect(screen.getByRole<HTMLInputElement>('radio', { name }).checked).toBe(true);
@@ -80,8 +83,9 @@ it('keeps independent samples and discards only the edits to restaurant settings
   choose('Professional');
   panel('Kitchen');
   checked('80 mm');
-  choose('Updated');
-  expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Sample ticket' }), { target: { value: 'updated' } });
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' }).disabled).toBe(false);
+  expect(localStorage.getItem('restora-receipt-layout')).toBeNull();
   choose('Light');
   panel('Invoice');
   checked('58 mm');
@@ -91,8 +95,11 @@ it('keeps independent samples and discards only the edits to restaurant settings
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
   expect(panelRadio('Kitchen').checked).toBe(true);
   checked('Standard');
-  checked('Updated');
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sample ticket' }).value).toBe('updated');
   checked('80 mm');
+  panel('Invoice');
+  checked('80 mm');
+  checked('Light');
   expect(api.patch).not.toHaveBeenCalled();
 });
 
@@ -104,4 +111,15 @@ it('returns to details when saving from a preview with an invalid name', async (
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(panelRadio('Details').checked).toBe(true));
   expect(api.patch).not.toHaveBeenCalled();
+});
+
+it('saves QR verification and local print preferences only when submitted', async () => {
+  const settings = { ...sampleMe().workplace!.settings, restaurantName: 'Test Grill', receipt: { showVerificationQr: false } };
+  vi.mocked(api.patch).mockResolvedValue({ data: settings });
+  render(<SettingsForm section="restaurant" settings={settings} onSaved={vi.fn()} />);
+  panel('Invoice');
+  fireEvent.click(screen.getByRole('switch', { name: 'Invoice verification QR' }));
+  expect(api.patch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/settings', { receipt: { showVerificationQr: true } }));
 });
