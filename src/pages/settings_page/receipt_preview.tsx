@@ -147,7 +147,7 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
           onChange={event => setShowVerificationQr(event.target.checked)} />}
       </div>
       <div className="rounded-b-card bg-sunken p-3 @min-[23rem]/preview:p-4">
-        <div className="mx-auto w-full max-w-[80mm] overflow-hidden rounded-small bg-white shadow-card">
+        <div className="mx-auto w-full max-w-[80mm] overflow-hidden rounded-small bg-surface shadow-card">
           <PrintPreviewFrame html={html} paper={paper} title={kitchen ? title : 'Receipt preview'} />
         </div>
       </div>
