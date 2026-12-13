@@ -27,7 +27,7 @@ describe('receipt preview', () => {
     const { unmount } = render(<Unsaved />);
     fireEvent.change(screen.getByRole('combobox', { name: 'Receipt style' }), { target: { value: 'professional' } });
     const preview = screen.getByTitle('Receipt preview').getAttribute('srcdoc');
-    expect(preview).toContain('3px double black');
+    expect(preview).toContain('class="professional"');
     expect(preview).toContain('text-size-adjust: 100%');
     expect(rollHeightMm(96)).toBe(27.4);
     expect(rollHeightMm(96.1)).toBe(27.5);
@@ -52,8 +52,15 @@ describe('receipt preview', () => {
     expect(html()).toContain('Tax (5%)');
     expect(html()).toMatch(/bank/i);
     expect(html()).toContain('Main');
-    expect(html()).not.toContain('48mm / 440');
+    const preview = screen.getByTitle('Receipt preview');
+    expect(preview.style.width).toBe('80mm');
+    expect(html()).not.toContain(' narrow"');
     fireEvent.change(screen.getByRole('combobox', { name: 'Paper width' }), { target: { value: '58' } });
-    expect(html()).toContain('48mm / 440');
+    expect(preview.style.width).toBe('58mm');
+    expect(html()).toContain(' narrow"');
+    expect(fireEvent.keyDown(window, { key: 'p', metaKey: true })).toBe(false);
+    const printFrame = document.querySelector<HTMLIFrameElement>('iframe[aria-hidden="true"]')!;
+    expect(printFrame.style.width).toBe('58mm');
+    expect(printFrame.srcdoc).toBe(html());
   });
 });

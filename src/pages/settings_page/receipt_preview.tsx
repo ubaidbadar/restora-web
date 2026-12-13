@@ -9,7 +9,7 @@ import type PaymentMethod from '../../types/payment_method';
 import Select from '../../ui/select';
 import useReceiptShortcut from '../../hooks/useReceiptShortcut';
 import toast from '../../utils/toast';
-import { buildPrintHtml, rollHeightMm } from '../../utils/print_order';
+import { buildPrintHtml, receiptReady, rollHeightMm } from '../../utils/print_order';
 import printSampleReceipt from '../../utils/print_sample_receipt';
 import SectionCard from '../../components/section_card';
 
@@ -39,7 +39,7 @@ const EXAMPLE: Order = {
   verificationCode: 'EXAMPLE_NOT_A_REAL_QR_',
 };
 
-const IFRAME = ({ html }: { html: string }) => {
+const ReceiptFrame = ({ html, paper }: { html: string; paper: BrowserPaperWidth }) => {
   const frameRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const frame = frameRef.current!;
@@ -53,19 +53,22 @@ const IFRAME = ({ html }: { html: string }) => {
       const fit = () => {
         const height = rollHeightMm(body.getBoundingClientRect().height) * 96 / 25.4;
         const container = frame.parentElement!;
-        const scale = Math.min(1, container.clientWidth / frame.offsetWidth);
+        const scale = Math.min(1, container.clientWidth / (frame.offsetWidth || 1));
         frame.style.height = `${height}px`;
         frame.style.transform = `scale(${scale})`;
         container.style.height = `${Math.ceil(height * scale)}px`;
       };
-      fit();
+      const scheduleFit = () => {
+        if (!frame.isConnected || frame.contentDocument?.body !== body) return;
+        cancelAnimationFrame(animationFrame);
+        animationFrame = requestAnimationFrame(fit);
+      };
+      scheduleFit();
+      void receiptReady(body.ownerDocument).then(scheduleFit);
       if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(() => {
-          cancelAnimationFrame(animationFrame);
-          animationFrame = requestAnimationFrame(fit);
-        });
-        observer.observe(body);
-        observer.observe(frame.parentElement!);
+        observer = new ResizeObserver(scheduleFit);
+        // Only the available width changes after the document and fonts load.
+        observer.observe(frame.previousElementSibling!);
       }
     };
 
@@ -76,11 +79,13 @@ const IFRAME = ({ html }: { html: string }) => {
       observer?.disconnect();
       cancelAnimationFrame(animationFrame);
     };
-  }, []);
+  }, [paper]);
   return (
-    <div className="flex-1 rounded-control pb-2 pt-4 mx-auto">
+    <div className="mx-auto my-4 max-w-full shrink-0 overflow-hidden" style={{ width: paper + 'mm' }}>
+      <div aria-hidden="true" style={{ width: "100%", height: 0 }} />
       <iframe
         ref={frameRef}
+        style={{ display: 'block', border: 0, width: paper + 'mm', maxWidth: 'none', transformOrigin: 'top left', pointerEvents: 'none' }}
         title="Receipt preview"
         tabIndex={-1}
         sandbox="allow-same-origin"
@@ -140,7 +145,7 @@ export default function ReceiptPreview({ control }: { control: Control<FieldValu
           try { setReceiptLayout(style); setLayout(style); } catch { toast.error('Could not save receipt style.'); }
         }} options={[{ value: 'light', label: 'Light' }, { value: 'professional', label: 'Professional' }]} />
       </div>
-      <IFRAME html={html} />
+      <ReceiptFrame html={html} paper={paper} />
       <footer className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-card border-t border-border bg-surface px-5 mt-5 py-3 sm:px-6 lg:bottom-0">
         <Button
           type="button"

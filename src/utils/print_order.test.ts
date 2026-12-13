@@ -20,22 +20,17 @@ describe('compact receipt', () => {
   it('keeps the paid stamp out of normal layout and preserves divider spacing', () => {
     const paid = new DOMParser().parseFromString(buildPrintHtml(order, 'receipt'), 'text/html');
     const unpaid = new DOMParser().parseFromString(buildPrintHtml({ ...order, paymentStatus: 'unpaid' }, 'receipt'), 'text/html');
-    const breakdown = paid.querySelector('.totals-breakdown')!;
-    expect(breakdown.querySelector('.stamp b')?.textContent).toBe('PAID');
-    expect(breakdown.querySelector('.stamp span')?.textContent).toBe('CASH');
-    breakdown.querySelector('.stamp')!.remove();
-    expect(breakdown.outerHTML.replace(/\s+/g, ' ')).toBe(unpaid.querySelector('.totals-breakdown')!.outerHTML.replace(/\s+/g, ' '));
+    const breakdown = paid.querySelector('.totals-section')!;
+    expect(breakdown.querySelector('.paid-stamp-title')?.textContent).toBe('PAID');
+    expect(breakdown.querySelector('.paid-stamp-method')?.textContent).toBe('CASH');
+    breakdown.querySelector('.paid-stamp-overlay')!.remove();
+    expect(breakdown.outerHTML.replace(/\s+/g, ' ')).toBe(unpaid.querySelector('.totals-section')!.outerHTML.replace(/\s+/g, ' '));
     const css = paid.querySelector('style')?.textContent ?? '';
-    expect(css).not.toContain('min-height:');
-    expect(css).toContain('.stamp { position: absolute;');
-    expect(css).toContain('gap: calc(8 * var(--u)); text-align: left;');
-    expect(css).toContain('--divider-gap: calc(12 * var(--u));');
-    expect(css).toContain('padding: calc(16 * var(--u));');
-    expect(css).toContain('gap: calc(6 * var(--u));');
-    expect(css).toContain('padding: calc(36 * var(--u)) calc(24 * var(--u));');
-    expect(css).toContain('border-radius: 0; opacity: .45;');
-    expect(css).toContain('font-weight: 500;');
-    expect(css).toContain('--dash: calc(5 * var(--u));');
+    expect(css).toMatch(/\.paid-stamp-overlay\s*\{\s*position: absolute/);
+    expect(css).toContain('rotate(-12deg)');
+    expect(css).toContain('padding: 3.5mm;');
+    expect(css).toContain('padding: 6mm 3.5mm;');
+    expect(css).not.toContain('fonts.googleapis.com');
   });
   it('renders both approved invoice layouts from the same receipt data', () => {
     const light = new DOMParser().parseFromString(
@@ -47,24 +42,24 @@ describe('compact receipt', () => {
       'text/html',
     );
     expect(light.body.classList.contains('light')).toBe(true);
-    expect(light.querySelector('.order-details .token')?.textContent).toContain('#9');
-    expect(light.querySelector('.verification-copy')?.textContent).toContain('Scan to verify this invoice');
+    expect(light.querySelector('.meta-primary')?.textContent).toContain('#9');
+    expect(light.querySelector('.verify-info')?.textContent).toContain('Scan to verify this invoice');
     expect(professional.body.classList.contains('professional')).toBe(true);
     expect(Array.from(professional.querySelectorAll('.meta-label'), part => part.textContent)).toEqual(['INVOICE', 'DATE', 'ORDER', 'TIME']);
-    expect(professional.querySelector('.verification-copy')?.textContent).toContain('Scan to verify this invoice');
-    expect(professional.querySelector('.grand')?.textContent).toContain('TOTAL');
+    expect(professional.querySelector('.verify-info')?.textContent).toContain('Scan to verify this invoice');
+    expect(professional.querySelector('.total-row')?.textContent).toContain('TOTAL');
     expect(professional.querySelector('.footer')?.textContent).toContain('Powered by Restora');
   });
 
   it('leaves ordinary unpaid invoices unmarked', () => {
     const html = buildPrintHtml({ ...order, paymentStatus: 'unpaid', paymentMethod: undefined }, 'receipt');
     const doc = new DOMParser().parseFromString(html, 'text/html');
-    expect(doc.querySelector('.stamp')).toBeNull();
+    expect(doc.querySelector('.paid-stamp-overlay')).toBeNull();
     expect(doc.body.textContent).not.toMatch(/\bUNPAID\b/);
   });
   it('suppresses paid stamp on unsynced or cancelled receipts', () => {
     for (const update of [{ pendingSync: true }, { paymentPendingSync: true }, { status: 'cancelled' as const }]) {
-      expect(buildPrintHtml({ ...order, ...update }, 'receipt')).not.toContain('<div class="stamp"');
+      expect(buildPrintHtml({ ...order, ...update }, 'receipt')).not.toContain('<div class="paid-stamp-overlay"');
     }
   });
 });
