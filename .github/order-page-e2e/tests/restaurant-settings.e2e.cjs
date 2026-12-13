@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
-test('restaurant settings use mobile panels or desktop preview and require an explicit save', async ({ page }) => {
+test('restaurant settings use mobile panels or desktop preview and require an explicit save', async ({ page }, testInfo) => {
+  if (testInfo.project.name === 'chromium-tablet') await page.setViewportSize({ width: 1024, height: 1194 });
   const writes = [];
   const me = {
     user: { id: 'settings-owner', name: 'Settings Owner', email: 'settings@example.test' },
@@ -50,8 +51,13 @@ test('restaurant settings use mobile panels or desktop preview and require an ex
     await expect(page.getByTitle('Receipt preview')).toBeHidden();
     await panel.getByText('Kitchen', { exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Restaurant name' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Restaurant details' })).toBeHidden();
   }
   await expect(page.getByTitle('Kitchen slip preview')).toBeVisible();
+  const paper = page.getByTitle('Kitchen slip preview').locator('..').locator('..');
+  await expect(paper).toBeVisible();
+  const previewWidth = await paper.evaluate(el => ({ paper: el.getBoundingClientRect().width, available: el.parentElement.clientWidth }));
+  expect(previewWidth.paper).toBeGreaterThanOrEqual(Math.min(512, previewWidth.available - 32) - 2);
   await page.getByRole('combobox', { name: 'Sample ticket' }).selectOption('cancelled');
   await expect(page.getByTitle('Kitchen slip preview')).toHaveAttribute('srcdoc', /standard cancelled/);
   const discard = page.getByRole('button', { name: 'Discard' });
@@ -59,7 +65,10 @@ test('restaurant settings use mobile panels or desktop preview and require an ex
   await expect(discard).toBeDisabled();
   await expect(save).toBeDisabled();
   if (desktop) await preview.selectOption('invoice');
-  else await panel.getByText('Invoice', { exact: true }).click();
+  else {
+    await panel.getByText('Invoice', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Restaurant details' })).toBeHidden();
+  }
   await page.getByText('Invoice verification QR', { exact: true }).click();
   await expect(save).toBeEnabled();
   await expect(discard).toBeEnabled();
