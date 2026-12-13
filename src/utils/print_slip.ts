@@ -11,6 +11,7 @@ export default async function printSlip(order: Order, kind: 'kitchen' | 'receipt
     printOrder(order, kind);
     return;
   }
+  const browserReprint = kind === 'kitchen' ? { ...order, dailyToken: String(order.dailyToken) + ' REPRINT' } : order;
   let accepted = false;
   try {
     const layout = kind === 'receipt' ? { layout: getReceiptLayout() } : {};
@@ -34,21 +35,21 @@ export default async function printSlip(order: Order, kind: 'kitchen' | 'receipt
         if (result.data.status === 'failed') break;
       }
       toast.warning('Desktop printing unconfirmed. Check the printer first to avoid a duplicate.', {
-        label: 'Print in browser', onClick: () => printOrder(order, kind),
+        label: 'Print in browser', onClick: () => printOrder(browserReprint, kind),
       });
       return;
     }
-    printOrder(order, kind);
+    printOrder(browserReprint, kind);
   } catch (error) {
     const status = (error as { response?: { status?: number } })?.response?.status;
     if (!accepted && status === 409) {
       toast.warning('No online desktop printer available. Opening browser printing.');
-      printOrder(order, kind);
+      printOrder(browserReprint, kind);
       return;
     }
     // A lost HTTP response can mean the job WAS queued. Do not automatically print twice.
     toast.warning('Could not confirm whether the desktop received this slip. Check the printer before reprinting.', {
-      label: 'Print in browser', onClick: () => printOrder(order, kind),
+      label: 'Print in browser', onClick: () => printOrder(browserReprint, kind),
     });
   }
 }
