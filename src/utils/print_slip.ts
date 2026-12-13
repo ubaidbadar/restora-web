@@ -7,8 +7,13 @@ import toast from './toast';
 
 /** Online slips use the desktop queue; offline slips use the browser's print dialog. */
 export default async function printSlip(order: Order, kind: 'kitchen' | 'receipt') {
-  if (order.pendingSync || order.paymentPendingSync || !navigator.onLine || !useOutboxStore.getState().online) {
+  if (order.pendingSync || order.paymentPendingSync) {
     printOrder(order, kind);
+    return;
+  }
+  const browserReprint = kind === 'kitchen' ? { ...order, dailyToken: String(order.dailyToken) + ' REPRINT' } : order;
+  if (!navigator.onLine || !useOutboxStore.getState().online) {
+    printOrder(browserReprint, kind);
     return;
   }
   let accepted = false;
@@ -34,7 +39,7 @@ export default async function printSlip(order: Order, kind: 'kitchen' | 'receipt
         if (result.data.status === 'failed') break;
       }
       toast.warning('Desktop printing unconfirmed. Check the printer first to avoid a duplicate.', {
-        label: 'Print in browser', onClick: () => printOrder(order, kind),
+        label: 'Print in browser', onClick: () => printOrder(browserReprint, kind),
       });
       return;
     }
@@ -43,7 +48,7 @@ export default async function printSlip(order: Order, kind: 'kitchen' | 'receipt
     const status = (error as { response?: { status?: number } })?.response?.status;
     if (!accepted && status === 409) {
       toast.warning('No online desktop printer available. Opening browser printing.');
-      printOrder(order, kind);
+      printOrder(browserReprint, kind);
       return;
     }
     // A lost HTTP response can mean the job WAS queued. Do not automatically print twice.
