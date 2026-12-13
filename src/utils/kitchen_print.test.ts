@@ -87,7 +87,7 @@ describe('centralized kitchen slip renderer', () => {
     expect(doc.body.textContent).toContain('Cancelled');
     expect(doc.body.textContent).toContain('Cancelled by');
     expect(doc.body.textContent).toContain('Customer requested cancellation');
-    expect(doc.querySelector('.ticket-number')?.classList.contains('mono')).toBe(true);
+    expect(doc.querySelector('.order-number')?.classList.contains('mono')).toBe(true);
     expect(doc.querySelector('.is-void')).not.toBeNull();
     expect(doc.querySelector('.footer')?.textContent).toContain('Order Cancelled');
     expect(doc.body.classList.contains('lite')).toBe(true);
