@@ -73,14 +73,14 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
   const kitchen = kind === 'kitchen';
   const { field: invoicePaper } = useController({ control, name: 'printPreferences.paper' });
   const { field: invoiceLayout } = useController({ control, name: 'printPreferences.layout' });
-  const { field: qr } = useController({ control, name: 'receipt.showVerificationQr' });
+  const { field: { value: showVerificationQr, onChange: setShowVerificationQr } } = useController({ control, name: 'receipt.showVerificationQr' });
   const paper: BrowserPaperWidth = kitchen ? options.kitchenPaper : invoicePaper.value === '58' ? '58' : '80';
   const layout: ReceiptLayout = invoiceLayout.value === 'professional' ? 'professional' : 'light';
   const { field } = useController({ control, name: 'kitchen.layout' });
   const kitchenLayout: KitchenLayout = field.value === 'lite' ? 'lite' : 'standard';
-  const [restaurant, logo, ntn, strn, footer, showVerificationQr, rates] = useWatch({
+  const [restaurant, logo, ntn, strn, footer, rates] = useWatch({
     control,
-    name: ['restaurantName', 'logo', 'receipt.ntn', 'receipt.strn', 'receipt.footer', 'receipt.showVerificationQr', 'taxByPaymentMethod'],
+    name: ['restaurantName', 'logo', 'receipt.ntn', 'receipt.strn', 'receipt.footer', 'taxByPaymentMethod'],
   });
   const taxRate = Number(rates?.[paymentMethod]) || 0;
   const tax = Math.round((EXAMPLE.subtotal * taxRate) / 100);
@@ -143,8 +143,8 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
               onChange={invoiceLayout.onChange} />
           )}
         </div>
-        {!kitchen && <Toggle label="Invoice verification QR" name={qr.name} checked={!!qr.value}
-          onBlur={qr.onBlur} onChange={event => qr.onChange(event.target.checked)} ref={qr.ref} />}
+        {!kitchen && <Toggle label="Invoice verification QR" checked={!!showVerificationQr}
+          onChange={event => setShowVerificationQr(event.target.checked)} />}
       </div>
       <PrintPreviewFrame html={html} paper={paper} title={kitchen ? title : 'Receipt preview'} />
     </section>
