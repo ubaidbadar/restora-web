@@ -12,7 +12,6 @@ interface SaveBarProps {
 /** Forms with a discard action share one sticky bar across all panels. */
 export default function SaveBar({ control, loading, error, discard }: SaveBarProps) {
   const { isDirty } = useFormState({ control });
-  if (discard && !isDirty && !error) return null;
 
   const actions = (
     <>

@@ -4,11 +4,12 @@ import Button from '../../ui/button';
 import { useState } from 'react';
 import { useController, useWatch, type Control, type FieldValues } from 'react-hook-form';
 import type Order from '../../types/order';
-import { getBrowserPaperWidth, getReceiptLayout, setBrowserPaperWidth, setReceiptLayout, type BrowserPaperWidth, type ReceiptLayout } from '../../utils/browser_paper_width';
+import { type BrowserPaperWidth, type ReceiptLayout } from '../../utils/browser_paper_width';
 import PAYMENT_LABELS from '../../constants/payment_labels';
 import PAYMENT_METHODS from '../../constants/payment_methods';
 import type PaymentMethod from '../../types/payment_method';
 import Select from '../../ui/select';
+import Toggle from '../../ui/toggle';
 import useReceiptShortcut from '../../hooks/useReceiptShortcut';
 import toast from '../../utils/toast';
 import { buildPrintHtml } from '../../utils/print_order';
@@ -51,17 +52,14 @@ export const previewOptions = [
   { value: 'kitchen' as const, label: 'Kitchen' },
 ];
 
-// Sample choices outlive the form reset after a save. Only the invoice preferences
-// are local printer defaults. Kitchen paper and ticket are for this preview only.
+// Sample choices outlive form resets. Saved print preferences are form fields.
 export function usePreviewOptions() {
   const [kind, setKind] = useState<PreviewKind>('invoice');
-  const [paper, setPaper] = useState(getBrowserPaperWidth);
   const [kitchenPaper, setKitchenPaper] = useState<BrowserPaperWidth>('80');
-  const [layout, setLayout] = useState(getReceiptLayout);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [ticket, setTicket] = useState<TicketSample>('new');
   const [openedAt] = useState(() => new Date().toISOString());
-  return { kind, setKind, paper, setPaper, kitchenPaper, setKitchenPaper, layout, setLayout, paymentMethod, setPaymentMethod, ticket, setTicket, openedAt };
+  return { kind, setKind, kitchenPaper, setKitchenPaper, paymentMethod, setPaymentMethod, ticket, setTicket, openedAt };
 }
 
 interface PreviewProps {
@@ -70,10 +68,14 @@ interface PreviewProps {
 }
 
 export default function ReceiptPreview({ control, options }: PreviewProps) {
-  const { kind, setKind, layout, setLayout, paymentMethod, setPaymentMethod, ticket, setTicket, openedAt } = options;
+  const { kind, setKind, paymentMethod, setPaymentMethod, ticket, setTicket, openedAt } = options;
   const [printing, setPrinting] = useState(false);
   const kitchen = kind === 'kitchen';
-  const paper = kitchen ? options.kitchenPaper : options.paper;
+  const { field: invoicePaper } = useController({ control, name: 'printPreferences.paper' });
+  const { field: invoiceLayout } = useController({ control, name: 'printPreferences.layout' });
+  const { field: qr } = useController({ control, name: 'receipt.showVerificationQr' });
+  const paper: BrowserPaperWidth = kitchen ? options.kitchenPaper : invoicePaper.value === '58' ? '58' : '80';
+  const layout: ReceiptLayout = invoiceLayout.value === 'professional' ? 'professional' : 'light';
   const { field } = useController({ control, name: 'kitchen.layout' });
   const kitchenLayout: KitchenLayout = field.value === 'lite' ? 'lite' : 'standard';
   const [restaurant, logo, ntn, strn, footer, showVerificationQr, rates] = useWatch({
@@ -106,9 +108,10 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
     <section aria-label={title} className="@container/preview min-w-0 rounded-card bg-surface shadow-card">
       <header className="flex items-center justify-between gap-2 border-b border-border p-3 @min-[23rem]/preview:px-4">
         <h2 className="text-heading text-ink @min-[44rem]/restaurant:sr-only">{title}</h2>
-        <Tabs<PreviewKind> name="print-preview-kind" label="Print preview type" fill equal wrap
-          className="hidden flex-1 @min-[44rem]/restaurant:block [&_label]:px-1.5"
-          value={kind} options={previewOptions} onChange={setKind} />
+        <div className="hidden min-w-0 flex-1 @min-[44rem]/restaurant:block">
+          <Select variant="plain" aria-label="Print preview type" value={kind} options={previewOptions}
+            onChange={event => setKind(event.target.value as PreviewKind)} />
+        </div>
         <Button type="button" variant="secondary" icon={Printer} title="Print sample"
           className="shrink-0 @max-[23rem]/preview:size-control @max-[23rem]/preview:px-0!"
           disabled={printing} aria-busy={printing} onClick={printSample}>
@@ -117,12 +120,11 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
       </header>
       <div className="grid min-w-0 gap-3 border-b border-border p-3 @min-[23rem]/preview:p-4">
         {kitchen ? (
-          <Tabs<TicketSample> name="kitchen-preview-ticket" label="Sample ticket" fill wrap value={ticket}
-            className="[&_label]:px-2" options={[
+          <Select aria-label="Sample ticket" value={ticket} options={[
               { value: 'new', label: 'New' },
               { value: 'updated', label: 'Updated' },
               { value: 'cancelled', label: 'Cancelled' },
-            ]} onChange={setTicket} />
+            ]} onChange={event => setTicket(event.target.value as TicketSample)} />
         ) : (
           <Select aria-label="Sample payment" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}
             options={PAYMENT_METHODS.map(value => ({ value, label: PAYMENT_LABELS[value] }))} />
@@ -130,10 +132,7 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
         <div className="flex flex-wrap gap-2 [&_label]:px-1.5 [&_label]:text-[0.8125rem] @min-[22rem]/preview:[&_label]:px-2 @min-[22rem]/preview:[&_label]:text-sm">
           <Tabs<BrowserPaperWidth> name="preview-paper" label="Paper width" fill wrap className="grow"
             value={paper} options={[{ value: '80', label: '80 mm' }, { value: '58', label: '58 mm' }]}
-            onChange={next => {
-              if (kitchen) return options.setKitchenPaper(next);
-              try { setBrowserPaperWidth(next); options.setPaper(next); } catch { toast.error('Could not save paper width.'); }
-            }} />
+            onChange={kitchen ? options.setKitchenPaper : invoicePaper.onChange} />
           {kitchen ? (
             <Tabs<KitchenLayout> name={field.name} label="Kitchen slip style" fill wrap className="grow"
               value={kitchenLayout} options={[{ value: 'lite', label: 'Light' }, { value: 'standard', label: 'Standard' }]}
@@ -141,11 +140,11 @@ export default function ReceiptPreview({ control, options }: PreviewProps) {
           ) : (
             <Tabs<ReceiptLayout> name="preview-style" label="Receipt style" fill wrap className="grow"
               value={layout} options={[{ value: 'light', label: 'Light' }, { value: 'professional', label: 'Professional' }]}
-              onChange={style => {
-                try { setReceiptLayout(style); setLayout(style); } catch { toast.error('Could not save receipt style.'); }
-              }} />
+              onChange={invoiceLayout.onChange} />
           )}
         </div>
+        {!kitchen && <Toggle label="Invoice verification QR" name={qr.name} checked={!!qr.value}
+          onBlur={qr.onBlur} onChange={event => qr.onChange(event.target.checked)} ref={qr.ref} />}
       </div>
       <PrintPreviewFrame html={html} paper={paper} title={kitchen ? title : 'Receipt preview'} />
     </section>
