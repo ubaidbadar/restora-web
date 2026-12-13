@@ -84,7 +84,6 @@ export default function KitchenPreview({ control }: { control: Control<FieldValu
   return (
     <SectionCard
       title="Kitchen slip preview"
-      description="Preview the same ticket design used by browser and Windows kitchen printing."
       flush
       wide
       compactHeader
