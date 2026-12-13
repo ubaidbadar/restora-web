@@ -60,6 +60,11 @@ describe('centralized kitchen slip renderer', () => {
       expect(doc.body.textContent).toContain('Table T1');
       expect(doc.body.textContent).toContain('Ahmed Raza');
       expect(doc.body.textContent).toContain('Chicken Karahi <Half>');
+      if (layout === 'standard') expect(doc.body.textContent).toContain('Ahmed Raza');
+      else {
+        expect(doc.querySelector('.header-meta')?.textContent).toContain('Table T1');
+        expect(doc.body.textContent).not.toContain('Ahmed Raza');
+      }
       expect(doc.body.textContent).toContain('Roghni Naan');
       expect(html).toContain(width === 32 ? '@page{size:58mm auto' : '@page{size:80mm auto');
       expect(html).not.toContain('fonts.googleapis.com');
@@ -85,8 +90,9 @@ describe('centralized kitchen slip renderer', () => {
     const doc = parse(buildKitchenPrintHtml(cancelled, 32, 'lite'));
     expect(doc.body.textContent).toContain('Cancelled · Do Not Cook');
     expect(doc.body.textContent).toContain('Cancelled');
-    expect(doc.body.textContent).toContain('Cancelled by');
-    expect(doc.body.textContent).toContain('Customer requested cancellation');
+    expect(doc.body.textContent).toContain('Ahmed Raza');
+    expect(doc.body.textContent).not.toContain('Cancelled by');
+    expect(doc.body.textContent).not.toContain('Customer requested cancellation');
     expect(doc.querySelector('.order-number')?.classList.contains('mono')).toBe(true);
     expect(doc.querySelector('.is-void')).not.toBeNull();
     expect(doc.querySelector('.footer')?.textContent).toContain('Order Cancelled');
