@@ -10,7 +10,7 @@ import ReceiptPreview, { usePreviewOptions } from './receipt_preview';
 vi.mock('../../utils/offline_db', () => ({ default: { get: vi.fn(async () => undefined), set: vi.fn(async () => undefined), clear: vi.fn(async () => undefined) } }));
 
 function Unsaved() {
-  const { control } = useForm<FieldValues>({ defaultValues: { restaurantName: 'New name', logo: '', receipt: { footer: 'See you soon', showVerificationQr: false }, printPreferences: { paper: '80', layout: 'light' }, taxByPaymentMethod: { cash: 16, bank: 5 } } });
+  const { control } = useForm<FieldValues>({ defaultValues: { restaurantName: 'New name', logo: '', receipt: { footer: 'See you soon' }, taxByPaymentMethod: { cash: 16, bank: 5 } } });
   return <ReceiptPreview control={control} options={usePreviewOptions()} />;
 }
 
@@ -23,7 +23,7 @@ describe('receipt preview', () => {
     localStorage.clear();
   });
 
-  it('previews the draft receipt style and intercepts Ctrl+P only while mounted', () => {
+  it('remembers the receipt style and intercepts Ctrl+P only while mounted', () => {
     const { unmount } = render(<Unsaved />);
     fireEvent.click(screen.getByRole('radio', { name: 'Professional' }));
     const preview = screen.getByTitle('Receipt preview').getAttribute('srcdoc');
@@ -41,8 +41,7 @@ describe('receipt preview', () => {
     unmount();
     expect(shortcut()).toBe(true);
     render(<Unsaved />);
-    expect(screen.getByRole('radio', { name: 'Light', checked: true })).toBeTruthy();
-    expect(localStorage.getItem('restora-receipt-layout')).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Professional', checked: true })).toBeTruthy();
   });
 
   it('shows what is typed with the branch of this restaurant, on either paper', () => {
