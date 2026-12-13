@@ -25,7 +25,7 @@ describe('receipt preview', () => {
 
   it('remembers the receipt style and intercepts Ctrl+P only while mounted', () => {
     const { unmount } = render(<Unsaved />);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Receipt style' }), { target: { value: 'professional' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Professional' }));
     const preview = screen.getByTitle('Receipt preview').getAttribute('srcdoc');
     expect(preview).toContain('class="professional"');
     expect(preview).toContain('text-size-adjust: 100%');
@@ -39,7 +39,7 @@ describe('receipt preview', () => {
     unmount();
     expect(shortcut()).toBe(true);
     render(<Unsaved />);
-    expect((screen.getByRole('combobox', { name: 'Receipt style' }) as HTMLSelectElement).value).toBe('professional');
+    expect(screen.getByRole('radio', { name: 'Professional', checked: true })).toBeTruthy();
   });
 
   it('shows what is typed with the branch of this restaurant, on either paper', () => {
@@ -55,7 +55,7 @@ describe('receipt preview', () => {
     const preview = screen.getByTitle('Receipt preview');
     expect(preview.style.width).toBe('80mm');
     expect(html()).not.toContain(' narrow"');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Paper width' }), { target: { value: '58' } });
+    fireEvent.click(screen.getByRole('radio', { name: '58 mm' }));
     expect(preview.style.width).toBe('58mm');
     expect(html()).toContain(' narrow"');
     expect(fireEvent.keyDown(window, { key: 'p', metaKey: true })).toBe(false);

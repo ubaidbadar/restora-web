@@ -1,3 +1,5 @@
+import { Printer } from 'lucide-react';
+import Tabs from '../../ui/tabs';
 import Button from '../../ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { useWatch, type Control, type FieldValues } from 'react-hook-form';
@@ -51,9 +53,13 @@ const ReceiptFrame = ({ html, paper }: { html: string; paper: BrowserPaperWidth 
       const body = frame.contentDocument?.body;
       if (!body) return;
       const fit = () => {
-        const height = rollHeightMm(body.getBoundingClientRect().height) * 96 / 25.4;
         const container = frame.parentElement!;
-        const scale = Math.min(1, container.clientWidth / (frame.offsetWidth || 1));
+        const width = container.getBoundingClientRect().width;
+        const bounds = body.getBoundingClientRect();
+        if (!width || !bounds.width || !bounds.height) return;
+        // Only magnify the isolated preview. Its contents still lay out at the physical roll width.
+        const scale = width / bounds.width;
+        const height = rollHeightMm(bounds.height) * 96 / 25.4;
         frame.style.height = `${height}px`;
         frame.style.transform = `scale(${scale})`;
         container.style.height = `${Math.ceil(height * scale)}px`;
@@ -81,8 +87,8 @@ const ReceiptFrame = ({ html, paper }: { html: string; paper: BrowserPaperWidth 
     };
   }, [paper]);
   return (
-    <div className="mx-auto my-4 max-w-full shrink-0 overflow-hidden" style={{ width: paper + 'mm' }}>
-      <div aria-hidden="true" style={{ width: "100%", height: 0 }} />
+    <div className="w-full overflow-hidden rounded-b-card">
+      <div aria-hidden="true" className="h-0 w-full" />
       <iframe
         ref={frameRef}
         style={{ display: 'block', border: 0, width: paper + 'mm', maxWidth: 'none', transformOrigin: 'top left', pointerEvents: 'none' }}
@@ -128,33 +134,39 @@ export default function ReceiptPreview({ control }: { control: Control<FieldValu
     <SectionCard
       title="Invoice preview"
       flush
-      className="flex-col flex [&>div]:flex-1 [&>div]:flex [&>div]:flex-col"
+      wide
+      className="@container/receipt [&>header]:hidden @min-[44rem]/restaurant:[&>header]:flex"
     >
-      <div className="text-sm grid grid-cols-2 gap-4 p-4 pb-6 border-b border-border">
-        <div className="col-span-2">
-          <Select className="min-w-0" label="Sample payment" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}
+      <div className="grid gap-3 border-b border-border p-3 @min-[23rem]/receipt:p-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <Select aria-label="Sample payment" value={paymentMethod} onChange={event => setPaymentMethod(event.target.value as PaymentMethod)}
             options={PAYMENT_METHODS.map(value => ({ value, label: PAYMENT_LABELS[value] }))} />
+          <Button
+            type="button" variant="secondary" icon={Printer}
+            className="@max-[22rem]/receipt:size-control @max-[22rem]/receipt:px-0!"
+            disabled={printing} aria-busy={printing} onClick={printSample}
+          >
+            <span className="@max-[22rem]/receipt:sr-only">{printing ? 'Printing…' : 'Print sample'}</span>
+          </Button>
         </div>
-        <Select className="min-w-0" label="Paper width" value={paper} onChange={event => {
-          const width = event.target.value as BrowserPaperWidth;
-          try { setBrowserPaperWidth(width); setPaper(width); } catch { toast.error('Could not save paper width.'); }
-        }}
-          options={[{ value: '80', label: '80 mm' }, { value: '58', label: '58 mm' }]} />
-        <Select className="min-w-0" label="Receipt style" value={layout} onChange={event => {
-          const style = event.target.value as ReceiptLayout;
-          try { setReceiptLayout(style); setLayout(style); } catch { toast.error('Could not save receipt style.'); }
-        }} options={[{ value: 'light', label: 'Light' }, { value: 'professional', label: 'Professional' }]} />
+        <div className="flex flex-wrap gap-2 [&_label]:px-1.5 [&_label]:text-[0.8125rem] @min-[22rem]/receipt:[&_label]:px-2 @min-[22rem]/receipt:[&_label]:text-sm">
+          <Tabs<BrowserPaperWidth>
+            name="preview-paper" label="Paper width" fill wrap className="grow"
+            value={paper} options={[{ value: '80', label: '80 mm' }, { value: '58', label: '58 mm' }]}
+            onChange={width => {
+              try { setBrowserPaperWidth(width); setPaper(width); } catch { toast.error('Could not save paper width.'); }
+            }}
+          />
+          <Tabs<ReceiptLayout>
+            name="preview-style" label="Receipt style" fill wrap className="grow"
+            value={layout} options={[{ value: 'light', label: 'Light' }, { value: 'professional', label: 'Professional' }]}
+            onChange={style => {
+              try { setReceiptLayout(style); setLayout(style); } catch { toast.error('Could not save receipt style.'); }
+            }}
+          />
+        </div>
       </div>
       <ReceiptFrame html={html} paper={paper} />
-      <footer className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-3 rounded-b-card border-t border-border bg-surface px-5 mt-5 py-3 sm:px-6 lg:bottom-0">
-        <Button
-          type="button"
-          disabled={printing}
-          onClick={printSample}
-        >
-          {printing ? 'Printing sample…' : 'Print sample'}
-        </Button>
-      </footer>
     </SectionCard>
   );
 }
