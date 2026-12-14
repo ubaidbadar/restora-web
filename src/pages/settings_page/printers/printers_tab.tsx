@@ -6,6 +6,7 @@ import { getBrowserPaperWidth, setBrowserPaperWidth, type BrowserPaperWidth } fr
 import useGet from '../../../hooks/useGet';
 import type Menu from '../../../types/menu';
 import AgentsCard from './agents_card';
+import BrowserPrintCalibration from './browser_print_calibration';
 
 /** Get the print agent, pair a PC and set what each of its printers prints. */
 export default function PrintersTab() {
@@ -25,6 +26,7 @@ export default function PrintersTab() {
       <SectionCard title="Browser printing" description="Choose the roll used when the print dialog opens on this device. Connected PCs use their own printer settings.">
         <Tabs showLabel name="browser-paper" label="Paper width" value={paper} onChange={changePaper}
           options={[{ value: '58', label: '58 mm' }, { value: '80', label: '80 mm' }]} />
+        <BrowserPrintCalibration key={paper} paper={paper} />
       </SectionCard>
       <AgentsCard categories={menu?.categories ?? []} />
     </div>
