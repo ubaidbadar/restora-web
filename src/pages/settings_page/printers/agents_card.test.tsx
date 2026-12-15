@@ -47,6 +47,18 @@ describe('live PC printer list', () => {
     expect(api.post).not.toHaveBeenCalled();
   });
 
+  it('shows browser printing as a row in the same list as connected Windows printers', async () => {
+    request.mockResolvedValue({ data: inventory('Windows printer') });
+    render(<AgentsCard categories={[]} />);
+    await tick();
+
+    const browserRow = screen.getByText('Browser printing').closest('li');
+    const windowsAgentRow = screen.getByText('Counter PC').closest('li');
+    expect(browserRow?.parentElement).toBe(windowsAgentRow?.parentElement);
+    expect(screen.getByText('Windows printer')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit browser printing' })).toBeTruthy();
+  });
+
   it('shows inventory updates on the open page without disconnecting or pairing', async () => {
     request.mockResolvedValueOnce({ data: inventory('Old inventory') })
       .mockResolvedValue({ data: inventory('Latest inventory') });
