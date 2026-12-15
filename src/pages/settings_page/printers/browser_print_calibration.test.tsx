@@ -27,7 +27,7 @@ it('edits both roll profiles in the shared drawer and saves the selected roll', 
   expect(screen.getByText('Print margins')).toBeTruthy();
   expect(screen.queryByText('Extra margins')).toBeNull();
   expect(screen.queryByText(/Add space inside the printable area/)).toBeNull();
-  expect(screen.getByText('Paper width').parentElement?.querySelector('fieldset')).not.toBeNull();
+  expect(screen.getByText('Paper width', { selector: 'span' }).parentElement?.querySelector('fieldset')).not.toBeNull();
   expect(resetMargins.compareDocumentPosition(darkerText) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(darkerText.closest('label')?.classList.contains('items-center')).toBe(true);
 
