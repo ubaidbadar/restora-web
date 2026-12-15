@@ -22,9 +22,10 @@ afterEach(cleanup);
 
 it('explains that category filters apply only to kitchen slips and keeps the two-column layout', () => {
   render(<Fixture prints={['kitchen']} />);
-  expect(screen.getByText('Applies to kitchen slips only. Select categories to limit what prints; leave all unchecked to print every dish.')).toBeTruthy();
+  expect(screen.getByText('Kitchen slips only. Leave all unchecked to print every dish.')).toBeTruthy();
   const group = screen.getByRole('group', { name: 'Only these categories' });
-  expect(group.querySelector('.grid-cols-2')).toBeTruthy();
+  expect(group.querySelector('.grid-cols-2.gap-x-3')).toBeTruthy();
+  expect(screen.getByText('Only these categories').classList.contains('text-heading')).toBe(true);
   expect(screen.getByRole('checkbox', { name: 'Drinks' })).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: 'Karahi' })).toBeTruthy();
 });
