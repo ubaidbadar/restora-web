@@ -26,7 +26,7 @@ export default function ReceiptLayout({ paper, onPaper, connected, detected, cal
       )}
       {connected && <p className="text-sm text-muted">Windows detects the thermal roll. This choice also sets the PDF width.</p>}
       <ReceiptMargins {...form} calibrationPath={calibrationPath} width={detected ?? defaultPrintWidth(paper === '58' ? 58 : 80)} estimated={detected === undefined} />
-      <Checkbox label="Darker text for thermal printing" {...form.register(calibrationPath + '.darkerText')} />
+      <Checkbox key={calibrationPath} label="Darker text for thermal printing" {...form.register(calibrationPath + '.darkerText')} />
     </div>
   );
 }
