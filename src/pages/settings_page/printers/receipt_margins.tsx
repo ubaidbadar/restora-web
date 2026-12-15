@@ -39,7 +39,7 @@ export default function ReceiptMargins({ control, register, setValue, width, est
           <p className="text-sm text-muted">Add space inside the printable area. Leave a side at 0 to keep automatic spacing.</p>
           <div className="grid grid-cols-2 gap-3">
             {edges.map(edge => (
-              <Input key={edge} label={edge[0]!.toUpperCase() + edge.slice(1) + ' (mm)'}
+              <Input key={path + '.' + edge} label={edge[0]!.toUpperCase() + edge.slice(1) + ' (mm)'}
                 type="number" min={0} max={marginLimits[edge]} step={0.1} inputMode="decimal"
                 defaultValue={0} error={result.error?.issues.find(issue => issue.path[0] === edge)?.message}
                 {...register(path + '.' + edge, { valueAsNumber: true })} />
