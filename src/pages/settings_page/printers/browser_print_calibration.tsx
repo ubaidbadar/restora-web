@@ -1,47 +1,33 @@
-import { useState } from 'react';
+import { z } from 'zod';
 import Button from '../../../ui/button';
-import Input from '../../../ui/input';
 import Checkbox from '../../../ui/checkbox';
+import Form from '../../../ui/form';
 import toast from '../../../utils/toast';
-import { loadBrowserCalibration, saveBrowserCalibration, printerCalibrationSchema } from '../../../utils/receipt_calibration';
+import { defaultPrintWidth, loadBrowserCalibration, printerCalibrationSchema, saveBrowserCalibration } from '../../../utils/receipt_calibration';
 import type { BrowserPaperWidth } from '../../../utils/browser_paper_width';
+import ReceiptMargins from './receipt_margins';
 
-const fields = [
-  { key: 'top', label: 'Top', max: 10 },
-  { key: 'bottom', label: 'Bottom', max: 10 },
-  { key: 'left', label: 'Left', max: 8 },
-  { key: 'right', label: 'Right', max: 8 },
-] as const;
+const schema = z.object({ calibration: printerCalibrationSchema });
 
 export default function BrowserPrintCalibration({ paper }: { paper: BrowserPaperWidth }) {
-  const [values, setValues] = useState(() => {
-    const saved = loadBrowserCalibration(paper);
-    return { top: String(saved.top), bottom: String(saved.bottom), left: String(saved.left), right: String(saved.right), darkerText: saved.darkerText };
-  });
-  const save = () => {
-    const parsed = printerCalibrationSchema.safeParse({
-      ...values,
-      ...Object.fromEntries(fields.map(({ key }) => [key, values[key].trim() === '' ? NaN : Number(values[key])])),
-    });
-    if (!parsed.success) { toast.error('Enter valid margins in millimetres.'); return; }
-    try {
-      saveBrowserCalibration(paper, parsed.data);
-      toast.success('Print calibration saved');
-    } catch { toast.error('This browser could not save print calibration.'); }
-  };
   return (
-    <fieldset className="mt-4 flex flex-col gap-3">
-      <legend className="text-sm font-medium text-ink">Print calibration</legend>
-      <p className="text-sm text-muted">Extra margins for this roll on this browser. For the print dialog, use the same thermal roll, actual size (100%) and no additional margins.</p>
-      <div className="grid grid-cols-2 gap-3">
-        {fields.map(({ key, label, max }) => (
-          <Input key={key} label={label + ' (mm)'} type="number" min={0} max={max} step={0.5}
-            value={values[key]} onChange={event => setValues(old => ({ ...old, [key]: event.target.value }))} />
-        ))}
-      </div>
-      <Checkbox label="Darker text for thermal printing" checked={values.darkerText}
-        onChange={event => setValues(old => ({ ...old, darkerText: event.target.checked }))} />
-      <Button type="button" onClick={save} className="self-start">Save calibration</Button>
-    </fieldset>
+    <Form noValidate className="mt-4 flex flex-col gap-4" schema={schema}
+      defaultValues={{ calibration: loadBrowserCalibration(paper) }}
+      onSubmit={({ data, onSuccess, onError }) => {
+        try {
+          saveBrowserCalibration(paper, data.calibration);
+          onSuccess('');
+          toast.success('Saved preferences for ' + paper + ' mm paper');
+        } catch { onError(new Error('This browser could not save print preferences.')); }
+      }}
+      component={form => (
+        <>
+          <Checkbox label="Darker text for thermal printing" {...form.register('calibration.darkerText')} />
+          <ReceiptMargins {...form} width={defaultPrintWidth(paper === '58' ? 58 : 80)} estimated />
+          {form.error && <p role="alert" className="text-sm text-danger-700">{form.error}</p>}
+          <Button type="submit" className="self-start" disabled={form.loading}>Save preferences</Button>
+        </>
+      )}
+    />
   );
 }

@@ -26,7 +26,9 @@ export default function PrintersTab() {
       <SectionCard title="Browser printing" description="Choose the roll used when the print dialog opens on this device. Connected PCs use their own printer settings.">
         <Tabs showLabel name="browser-paper" label="Paper width" value={paper} onChange={changePaper}
           options={[{ value: '58', label: '58 mm' }, { value: '80', label: '80 mm' }]} />
-        <BrowserPrintCalibration key={paper} paper={paper} />
+        {(['58', '80'] as const).map(size => (
+          <div key={size} hidden={paper !== size}><BrowserPrintCalibration paper={size} /></div>
+        ))}
       </SectionCard>
       <AgentsCard categories={menu?.categories ?? []} />
     </div>
