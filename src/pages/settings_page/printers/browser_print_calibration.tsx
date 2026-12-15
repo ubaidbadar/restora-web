@@ -7,6 +7,7 @@ export default function BrowserPrintCalibration({ control, register, setValue }:
   const paper = useWatch({ control, name: 'paper' }) as BrowserPaperWidth;
   return (
     <ReceiptLayout
+      key={paper}
       control={control}
       register={register}
       setValue={setValue}
