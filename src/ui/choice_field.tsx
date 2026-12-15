@@ -21,8 +21,8 @@ export default function ChoiceField({
   ...props
 }: ChoiceFieldBaseProps) {
   return (
-    <label className={`flex items-start gap-3 cursor-pointer ${className}`}>
-      <span className="relative flex items-center justify-center pt-0.5">
+    <label className={`flex items-center gap-3 cursor-pointer ${className}`}>
+      <span className="relative flex items-center justify-center">
         <input
           type={type}
           className={inputClassName}

@@ -7,6 +7,7 @@ import type MenuCategory from '../../../types/menu_category';
 import type PrintAgent from '../../../types/print_agent';
 import Button from '../../../ui/button';
 import AgentRow from './agent_row';
+import BrowserPrinterRow from './browser_printer_row';
 
 export default function AgentsCard({ categories }: { categories: MenuCategory[] }) {
   const { data: agents = [], loading, get, update } = useGet<PrintAgent[]>('/print-agents');
@@ -30,7 +31,7 @@ export default function AgentsCard({ categories }: { categories: MenuCategory[] 
     };
   }, [get]);
   return (
-    <SectionCard title="Printers" description="Printers reported by your Windows computers." flush
+    <SectionCard title="Printers" description="Printers available on this browser and connected Windows computers." flush
       action={<Button variant="outline" icon={RefreshCw} onClick={() => get()}>Refresh list</Button>}>
       {loading && <SkeletonList rows={2} variant="lines" />}
       {!loading && !desktops.length && (
@@ -41,6 +42,7 @@ export default function AgentsCard({ categories }: { categories: MenuCategory[] 
         </div>
       )}
       <ul className="divide-y divide-border">
+        <BrowserPrinterRow />
         {desktops.map(agent => <AgentRow key={agent._id} agent={agent} now={now} categories={categories}
           onSaved={saved => update(current => current?.map(item => item._id === saved._id ? saved : item))} />)}
       </ul>
