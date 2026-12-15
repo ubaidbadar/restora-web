@@ -21,7 +21,7 @@ function Fixture({ prints }: { prints: string[] }) {
 afterEach(cleanup);
 
 it('explains that category filters apply only to kitchen slips and keeps the two-column layout', () => {
-  const { container } = render(<Fixture prints={['kitchen']} />);
+  render(<Fixture prints={['kitchen']} />);
   expect(screen.getByText('Applies to kitchen slips only. Select categories to limit what prints; leave all unchecked to print every dish.')).toBeTruthy();
   const group = screen.getByRole('group', { name: 'Only these categories' });
   expect(group.querySelector('.grid-cols-2')).toBeTruthy();
