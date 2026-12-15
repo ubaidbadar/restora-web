@@ -6,7 +6,7 @@ import type Order from '../types/order';
 
 afterEach(() => { localStorage.clear(); document.body.replaceChildren(); });
 
-it.each(['58', '80'] as const)('uses the %s mm roll for both the print frame and the print dialog', async width => {
+it.each(['58', '80'] as const)('uses the %s mm roll and a measured page length', async width => {
   expect(getBrowserPaperWidth()).toBe('80');
   setBrowserPaperWidth(width);
   const order = { dailyToken: 3, type: 'takeaway', createdAt: '2026-12-09T12:00:00Z', items: [] } as unknown as Order;
@@ -21,7 +21,9 @@ it.each(['58', '80'] as const)('uses the %s mm roll for both the print frame and
   const print = vi.spyOn(win, 'print').mockImplementation(() => {});
   frame.dispatchEvent(new Event('load'));
   await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
-  expect(doc.head.textContent).toContain('@page { size: ' + width + 'mm 25.4mm;');
+  expect(doc.head.textContent).toContain('@page { size: ' + width + 'mm 25.9mm;');
+  expect(frame.style.height).toBe('25.9mm');
+  expect(doc.getElementById('restora-print-page')?.textContent).toContain('body { margin:0; }');
   win.dispatchEvent(new Event('afterprint'));
   expect(document.querySelector('iframe')).toBeNull();
 });
