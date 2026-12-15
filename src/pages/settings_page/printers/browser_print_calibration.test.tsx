@@ -22,10 +22,14 @@ it('edits both roll profiles in the shared drawer and saves the selected roll', 
   expect(await screen.findByRole('dialog')).toBeTruthy();
 
   const resetMargins = screen.getByRole('button', { name: 'Reset margins' });
+  const marginHeading = screen.getByText('Print margins').parentElement;
   const paperWidthRow = screen.getByText('Paper width', { selector: 'span' }).parentElement;
   expect(darkerText().checked).toBe(true);
   expect(side('Top').value).toBe('3');
-  expect(screen.getByText('Print margins')).toBeTruthy();
+  expect(marginHeading?.contains(resetMargins)).toBe(true);
+  expect(screen.queryByText('Automatic')).toBeNull();
+  expect(screen.queryByText(/mm for text/)).toBeNull();
+  expect(screen.queryByText(/Windows detects the thermal roll/)).toBeNull();
   expect(screen.queryByText('Extra margins')).toBeNull();
   expect(screen.queryByText(/Add space inside the printable area/)).toBeNull();
   expect(paperWidthRow?.classList.contains('items-center')).toBe(true);
