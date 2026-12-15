@@ -1,3 +1,4 @@
+import { useWatch } from 'react-hook-form';
 import type FormComponentProps from '../../../types/form_component_props';
 import Checkbox from '../../../ui/checkbox';
 import Tabs from '../../../ui/tabs';
@@ -14,6 +15,7 @@ type Props = Pick<FormComponentProps, 'control' | 'register' | 'setValue'> & {
 };
 
 export default function ReceiptLayout({ paper, onPaper, connected, detected, calibrationPath = 'calibration', ...form }: Props) {
+  const darkerText = useWatch({ control: form.control, name: calibrationPath + '.darkerText' }) ?? true;
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {onPaper && (
@@ -26,7 +28,8 @@ export default function ReceiptLayout({ paper, onPaper, connected, detected, cal
       )}
       {connected && <p className="text-sm text-muted">Windows detects the thermal roll. This choice also sets the PDF width.</p>}
       <ReceiptMargins {...form} calibrationPath={calibrationPath} width={detected ?? defaultPrintWidth(paper === '58' ? 58 : 80)} estimated={detected === undefined} />
-      <Checkbox key={calibrationPath} label="Darker text for thermal printing" {...form.register(calibrationPath + '.darkerText')} />
+      <Checkbox key={calibrationPath} label="Darker text for thermal printing" checked={darkerText}
+        {...form.register(calibrationPath + '.darkerText')} />
     </div>
   );
 }
