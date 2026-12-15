@@ -1,17 +1,17 @@
 import { z } from 'zod';
 import Button from '../../../ui/button';
-import Checkbox from '../../../ui/checkbox';
+import ReceiptLayout from './receipt_layout';
 import Form from '../../../ui/form';
 import toast from '../../../utils/toast';
-import { defaultPrintWidth, loadBrowserCalibration, printerCalibrationSchema, saveBrowserCalibration } from '../../../utils/receipt_calibration';
+import { loadBrowserCalibration, printerCalibrationSchema, saveBrowserCalibration } from '../../../utils/receipt_calibration';
 import type { BrowserPaperWidth } from '../../../utils/browser_paper_width';
-import ReceiptMargins from './receipt_margins';
+
 
 const schema = z.object({ calibration: printerCalibrationSchema });
 
-export default function BrowserPrintCalibration({ paper }: { paper: BrowserPaperWidth }) {
+export default function BrowserPrintCalibration({ paper, onPaper }: { paper: BrowserPaperWidth; onPaper?: (paper: BrowserPaperWidth) => void }) {
   return (
-    <Form noValidate className="mt-4 flex flex-col gap-4" schema={schema}
+    <Form noValidate className="flex flex-col gap-4" schema={schema}
       defaultValues={{ calibration: loadBrowserCalibration(paper) }}
       onSubmit={({ data, onSuccess, onError }) => {
         try {
@@ -22,10 +22,9 @@ export default function BrowserPrintCalibration({ paper }: { paper: BrowserPaper
       }}
       component={form => (
         <>
-          <Checkbox label="Darker text for thermal printing" {...form.register('calibration.darkerText')} />
-          <ReceiptMargins {...form} width={defaultPrintWidth(paper === '58' ? 58 : 80)} estimated />
+          <ReceiptLayout {...form} paper={paper} onPaper={onPaper} />
           {form.error && <p role="alert" className="text-sm text-danger-700">{form.error}</p>}
-          <Button type="submit" className="self-start" disabled={form.loading}>Save preferences</Button>
+          <Button type="submit" size="lg" className="w-full" disabled={form.loading}>Save preferences</Button>
         </>
       )}
     />
