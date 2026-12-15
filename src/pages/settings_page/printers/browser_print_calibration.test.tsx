@@ -8,7 +8,6 @@ import { loadBrowserCalibration, saveBrowserCalibration, zeroMargins } from '../
 vi.mock('../../../utils/toast', () => ({ default: { success: vi.fn() } }));
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-const toggleMargins = () => fireEvent.click(screen.getByRole('button', { name: /Extra margins/ }));
 const side = (edge: string) => screen.getByRole('spinbutton', { name: new RegExp(edge) }) as HTMLInputElement;
 const openDrawer = () => fireEvent.click(screen.getByRole('button', { name: 'Edit browser printing' }));
 
@@ -22,11 +21,18 @@ it('edits both roll profiles in the shared drawer and saves the selected roll', 
   expect(await screen.findByRole('dialog')).toBeTruthy();
 
   const darkerText = screen.getByRole('checkbox', { name: 'Darker text for thermal printing' }) as HTMLInputElement;
+  const resetMargins = screen.getByRole('button', { name: 'Reset margins' });
   expect(darkerText.checked).toBe(true);
+  expect(side('Top').value).toBe('3');
+  expect(screen.getByText('Print margins')).toBeTruthy();
+  expect(screen.queryByText('Extra margins')).toBeNull();
+  expect(screen.queryByText(/Add space inside the printable area/)).toBeNull();
+  expect(screen.getByText('Paper width').parentElement?.querySelector('fieldset')).not.toBeNull();
+  expect(resetMargins.compareDocumentPosition(darkerText) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(darkerText.closest('label')?.classList.contains('items-center')).toBe(true);
 
   fireEvent.click(screen.getByRole('radio', { name: '58 mm' }));
   expect(darkerText.checked).toBe(false);
-  toggleMargins();
   expect(side('Left').value).toBe('1.5');
   fireEvent.change(side('Left'), { target: { value: '2.5' } });
 
@@ -51,7 +57,6 @@ it('keeps the drawer open and preserves saved settings when a margin is invalid'
   render(<BrowserPrinterRow />);
   openDrawer();
   expect(await screen.findByRole('dialog')).toBeTruthy();
-  toggleMargins();
   fireEvent.change(side('Top'), { target: { value: '11' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
