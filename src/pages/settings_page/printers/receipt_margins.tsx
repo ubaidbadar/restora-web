@@ -6,13 +6,17 @@ import Button from '../../../ui/button';
 import Input from '../../../ui/input';
 import { fitMargins, marginLimits, marginSchema, zeroMargins, type Margins } from '../../../utils/receipt_calibration';
 
-type Props = Pick<FormComponentProps, 'control' | 'register' | 'setValue'> & { width?: number; estimated?: boolean };
+type Props = Pick<FormComponentProps, 'control' | 'register' | 'setValue'> & {
+  width?: number;
+  estimated?: boolean;
+  calibrationPath?: string;
+};
 const edges = Object.keys(marginLimits) as (keyof Margins)[];
-const path = 'calibration.margins';
 
-export default function ReceiptMargins({ control, register, setValue, width, estimated }: Props) {
+export default function ReceiptMargins({ control, register, setValue, width, estimated, calibrationPath = 'calibration' }: Props) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
+  const path = calibrationPath + '.margins';
   const values = useWatch({ control, name: path }) ?? zeroMargins;
   const result = marginSchema.safeParse(values);
   const margins = result.success ? result.data : zeroMargins;
