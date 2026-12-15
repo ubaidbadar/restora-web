@@ -22,12 +22,14 @@ it('edits both roll profiles in the shared drawer and saves the selected roll', 
 
   const darkerText = screen.getByRole('checkbox', { name: 'Darker text for thermal printing' }) as HTMLInputElement;
   const resetMargins = screen.getByRole('button', { name: 'Reset margins' });
+  const paperWidthRow = screen.getByText('Paper width', { selector: 'span' }).parentElement;
   expect(darkerText.checked).toBe(true);
   expect(side('Top').value).toBe('3');
   expect(screen.getByText('Print margins')).toBeTruthy();
   expect(screen.queryByText('Extra margins')).toBeNull();
   expect(screen.queryByText(/Add space inside the printable area/)).toBeNull();
-  expect(screen.getByText('Paper width', { selector: 'span' }).parentElement?.querySelector('fieldset')).not.toBeNull();
+  expect(paperWidthRow?.classList.contains('items-center')).toBe(true);
+  expect(paperWidthRow?.querySelectorAll('fieldset input[type="radio"]')).toHaveLength(2);
   expect(resetMargins.compareDocumentPosition(darkerText) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(darkerText.closest('label')?.classList.contains('items-center')).toBe(true);
 
