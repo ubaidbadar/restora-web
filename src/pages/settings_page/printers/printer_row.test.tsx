@@ -28,4 +28,5 @@ it('shows a fresh fault, stops showing it when stale, and retains the legacy mis
   expect(screen.getByText('Status unknown')).toBeTruthy();
   row.rerender(<PrinterRow {...props} agent={{ ...agent, printerStatuses: undefined }} printer={{ ...printer, present: false }} />);
   expect(screen.getByText('Not found')).toBeTruthy();
+  expect(screen.getByText('Kitchen slips (all categories) · 80 mm')).toBeTruthy();
 });
