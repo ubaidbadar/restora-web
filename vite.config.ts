@@ -76,6 +76,7 @@ export default defineConfig(({ command, mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
           globIgnores: ['screenshots/**', 'og-image.png'],
           navigateFallback: 'index.html',
+          navigateFallbackDenylist: [/^\/\.well-known\//],
           cleanupOutdatedCaches: true,
           // Alerts for guests' orders and calls (web push).
           importScripts: ['/push_sw.js'],
