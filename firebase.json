@@ -2,6 +2,7 @@
   "hosting": [
     {
       "target": "prod",
+      "appAssociation": "NONE",
       "public": "dist",
       "ignore": [
         "firebase.json",
