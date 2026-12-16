@@ -9,6 +9,7 @@ import AccountsPage from './pages/accounts_page';
 import CustomerPage from './pages/customer_page';
 import CustomersImportPage from './pages/customers_import_page';
 import CustomersPage from './pages/customers_page';
+import DesktopLoginPage from './pages/desktop_login_page';
 import DashboardPage from './pages/dashboard_page';
 import InvitePage from './pages/invite_page';
 import KhataPage from './pages/khata_page';
@@ -44,6 +45,7 @@ import InstallPromotion from './components/install_promotion';
  */
 const routes: RouteObject[] = [
   // Public pages.
+  { path: 'desktop-login', element: <DesktopLoginPage /> },
   { path: 't/:code', element: <TableMenuPage /> },
   { path: 'invite/:token', element: <InvitePage /> },
   { path: 'verify-email', element: <VerifyEmailPage /> },
