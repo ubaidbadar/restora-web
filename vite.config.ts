@@ -56,6 +56,7 @@ export default defineConfig(({ command, mode }) => {
             { src: '/pwa-64.png', sizes: '64x64', type: 'image/png' },
             { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
             { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+            { src: '/pwa-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
             { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
             { src: '/pwa-monochrome-512.png', sizes: '512x512', type: 'image/png', purpose: 'monochrome' },
           ],
