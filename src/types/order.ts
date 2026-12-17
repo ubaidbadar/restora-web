@@ -1,6 +1,6 @@
 import type AuditEntry from './audit_entry';
 import type OrderCancellation from './order_cancellation';
-import type OrderCustomer from './order_customer';
+import type OrderCustomerSnapshot from './order_customer_snapshot';
 import type OrderItem from './order_item';
 import type OrderStatus from './order_status';
 import type OrderType from './order_type';
@@ -9,6 +9,8 @@ import type PaymentStatus from './payment_status';
 
 export default interface Order {
   _id: string;
+  /** Server-issued public invoice reference. Absent until the order is saved. */
+  verificationCode?: string;
   /** Resets to 1 every day (Pakistan time). An order taken offline shows a device number like "A-3" until it syncs. */
   dailyToken: number | string;
   /** The branch that took the order. */
@@ -17,8 +19,8 @@ export default interface Order {
   /** Present only for orders initiated through a connected restaurant WhatsApp number. */
   whatsappPhone?: string;
   whatsappPhoneNumberId?: string;
-  /** Name and phone of the customer, sent with list responses. */
-  customer?: OrderCustomer;
+  /** Customer snapshot; a named walk-in may have no saved id or phone. */
+  customer?: OrderCustomerSnapshot;
   type: OrderType;
   status: OrderStatus;
   items: OrderItem[];
@@ -27,9 +29,13 @@ export default interface Order {
   taxRate: number;
   tax: number;
   deliveryFee: number;
+  serviceChargeType?: 'percentage' | 'fixed';
+  serviceChargeValue?: number;
+  serviceCharge?: number;
   total: number;
   /** How the customer paid. Empty until they pay; tax is added then. */
   paymentMethod?: PaymentMethod;
+  payments?: { method: PaymentMethod | 'khata'; amount: number }[];
   paymentStatus: PaymentStatus;
   tableId?: string;
   /** The table's name when the order was placed. */
@@ -50,6 +56,8 @@ export default interface Order {
   clientId?: string;
   /** Taken without internet and still waiting on this device to be sent. */
   pendingSync?: boolean;
+  /** Payment recorded locally, not yet confirmed by the server. */
+  paymentPendingSync?: boolean;
   /** Activity and change history of the order. */
   entries?: AuditEntry[];
 }

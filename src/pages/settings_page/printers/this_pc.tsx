@@ -1,87 +1,140 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type PrintAgent from '../../../types/print_agent';
 import Button from '../../../ui/button';
+import useWorkplace from '../../../hooks/useWorkplace';
 import agentFetch from '../../../utils/agent_fetch';
 import getAxiosMessage from '../../../utils/get_axios_message';
-import minutesSince from '../../../utils/minutes_since';
 import pairThisPc from '../../../utils/pair_this_pc';
 import toast from '../../../utils/toast';
 
 interface ThisPcProps {
-  /** A PC added here but not paired yet: its code is used instead of making another. */
-  waiting?: PrintAgent;
-  /** Reads the PCs again once this one has paired. */
+  /** Load the authoritative printer list after the agent connects. */
   onPaired: () => void;
+  embedded?: boolean;
 }
 
-type Step = 'idle' | 'connecting' | 'blocked' | 'failed';
+type Step = 'idle' | 'permission' | 'connecting' | 'blocked' | 'missing' | 'disconnected' | 'differentBranch' | 'failed';
 
-/** Whether the browser has been told never to let Restora reach apps on this PC. */
-async function blocked() {
+/** Browsers must ask permission before the first localhost request. */
+async function permission(): Promise<PermissionState> {
   try {
-    return (await navigator.permissions.query({ name: 'loopback-network' as PermissionName })).state === 'denied';
+    return (await navigator.permissions.query({ name: 'loopback-network' as PermissionName })).state;
   } catch {
-    return false;
+    return 'prompt';
   }
 }
 
 /**
- * The print agent on the PC this page is open on, when it has not paired yet, pairs by itself: the page makes the code
- * and hands it to the agent, so nobody types it. The agent's "Connect to Restora" button opens this page.
- * Shows nothing when there is no agent here or it is paired already. Once the browser allows it, any page reconnects
- * the agent too (hoc/app_layout/agent_reconnect).
+ * Connects the local agent with a deadline. A server-side removal is remembered by the agent and requires an explicit
+ * reconnect click; normal first-time pairing still happens automatically after permission was previously granted.
  */
-export default function ThisPc({ waiting, onPaired }: ThisPcProps) {
+export default function ThisPc({ onPaired, embedded = false }: ThisPcProps) {
   const [state, setState] = useState<{ step: Step; message?: string }>({ step: 'idle' });
+  const selectedBranchId = useWorkplace()?.branch?._id;
 
-  const connect = async (left = () => false) => {
-    const status = await agentFetch('/status')
-      .then((res) => res.json() as Promise<{ paired: boolean }>)
-      .catch(() => undefined);
-    if (left()) return;
-    if (!status) return setState({ step: (await blocked()) ? 'blocked' : 'idle' });
-    if (status.paired) return setState({ step: 'idle' });
-
+  const connect = async (manual = false, left = () => false) => {
     setState({ step: 'connecting' });
+    let status: { paired: boolean; branchId?: string; reconnectRequired?: boolean } | undefined;
     try {
-      await pairThisPc(waiting?.pairing && minutesSince(waiting.pairing.expiresAt) < 0 ? waiting.pairing.code : undefined);
+      const response = await agentFetch('/status', {}, 4_000);
+      if (response.ok) status = await response.json();
+    } catch (error) {
+      if (left()) return;
+      const message = error instanceof Error && error.name === 'TimeoutError'
+        ? 'The local agent did not respond within 4 seconds. Check that Restora Agent is running, then try again.'
+        : undefined;
+      setState({ step: await permission() === 'denied' ? 'blocked' : 'missing', message });
+      return;
+    }
+    if (left()) return;
+    if (!status) {
+      setState({ step: await permission() === 'denied' ? 'blocked' : 'missing' });
+      return;
+    }
+    if (status.paired) {
+      setState({ step: status.branchId && selectedBranchId && status.branchId !== selectedBranchId
+        ? 'differentBranch' : 'idle' });
+      return;
+    }
+    if (status.reconnectRequired && !manual) {
+      setState({ step: 'disconnected' });
+      return;
+    }
+    try {
+      // The server still verifies a short-lived code; staff never need to type it.
+      await pairThisPc();
+      if (left()) return;
       setState({ step: 'idle' });
-      toast.success('This PC is connected. Name its printers below.');
+      toast.success(embedded ? 'Restora Desktop printing connected.' : 'Restora Agent connected. Configure your printers below.');
       onPaired();
     } catch (err) {
-      setState({ step: 'failed', message: getAxiosMessage(err) });
+      if (!left()) setState({ step: 'failed', message: getAxiosMessage(err) });
     }
   };
 
   useEffect(() => {
-    // Opened twice in development (Strict Mode): only the second check goes on to pair.
     let left = false;
-    void connect(() => left);
-    return () => {
-      left = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+    if (embedded) {
+      void connect(false, () => left);
+      return () => { left = true; };
+    }
+    void permission().then(value => {
+      if (left) return;
+      if (value === 'granted') void connect(false, () => left);
+      else setState({ step: value === 'denied' ? 'blocked' : 'permission' });
+    });
+    return () => { left = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- check once on this setup page
   }, []);
 
+  // Keep the Settings card current while the background agent detects a server-side removal.
+  useEffect(() => {
+    if (state.step !== 'idle') return;
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const response = await agentFetch('/status', {}, 4_000);
+        if (!response.ok) return;
+        const status = await response.json() as { paired: boolean; branchId?: string; reconnectRequired?: boolean };
+        if (cancelled) return;
+        if (!status.paired && status.reconnectRequired) setState({ step: 'disconnected' });
+        else if (status.paired && status.branchId && selectedBranchId && status.branchId !== selectedBranchId) {
+          setState({ step: 'differentBranch' });
+        }
+      } catch {
+        // A temporary local-network permission or process hiccup should not flip a healthy connection to disconnected.
+      }
+    };
+    const timer = window.setInterval(() => void check(), 5_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [state.step, selectedBranchId]);
+
   if (state.step === 'idle') return null;
-  if (state.step === 'connecting') {
-    return (
-      <p role="status" className="flex max-w-3xl items-center gap-2 rounded-card bg-primary-soft px-4 py-3 text-sm font-medium text-accent-text">
-        <span className="size-2 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden="true" />
-        Connecting the print agent on this PC…
-      </p>
-    );
-  }
+  if (state.step === 'connecting') return (
+    <p role="status" className="flex max-w-3xl items-center gap-2 rounded-card bg-primary-soft px-4 py-3 text-sm font-medium text-accent-text">
+      <span className="size-2 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden="true" />
+      {embedded ? 'Connecting built-in desktop printing…' : 'Connecting Restora Agent to your restaurant…'}
+    </p>
+  );
+  const message = state.step === 'permission'
+    ? 'Connect Restora Agent on this computer. Your browser may ask once to allow access to apps on this device.'
+    : state.step === 'blocked'
+      ? 'Allow access to apps on this device in the browser site settings, then try again.'
+      : state.step === 'missing'
+        ? state.message ?? (embedded ? 'Restora Desktop could not reach its built-in printing service. Restart Restora Desktop, then try again.' : 'Restora Agent could not be reached. Open the installed Windows agent, then try again.')
+        : state.step === 'disconnected'
+          ? 'This PC was disconnected from Restora. It will stay disconnected until you choose to reconnect it.'
+          : state.step === 'differentBranch'
+            ? 'This PC is connected to a different Restora branch. Remove it from the original branch before connecting it here.'
+            : `Restora Agent could not connect: ${state.message}`;
   return (
-    <div role="alert" className="flex max-w-3xl flex-wrap items-center gap-3 rounded-card bg-danger-50 px-4 py-3">
-      <p className="min-w-0 flex-1 basis-60 text-sm text-danger-800">
-        {state.step === 'blocked'
-          ? 'This browser is blocking Restora from the print agent on this PC. Click the icon at the start of the address bar, allow access to devices on your network, then try again.'
-          : `The print agent on this PC could not connect: ${state.message}`}
-      </p>
-      <Button size="sm" variant="outline" icon={RefreshCw} onClick={() => void connect()}>
-        Try again
+    <div role="status" className="flex max-w-3xl flex-wrap items-center gap-3 rounded-card bg-primary-soft px-4 py-3">
+      <p className="min-w-0 flex-1 basis-60 text-sm text-body">{message}</p>
+      <Button size="sm" icon={RefreshCw} onClick={() => void connect(true)}>
+        {state.step === 'permission' ? (embedded ? 'Connect printing' : 'Connect this PC') : state.step === 'disconnected' ? 'Reconnect this PC' : 'Try again'}
       </Button>
     </div>
   );

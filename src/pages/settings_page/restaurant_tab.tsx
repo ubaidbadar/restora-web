@@ -1,10 +1,11 @@
+import useWorkplace from '../../hooks/useWorkplace';
 import OwnerZone from './owner/owner_zone';
 import SettingsSection from './settings_section';
-import useWorkplace from '../../hooks/useWorkplace';
 
-/** Restaurant details, and (for the owner of the restaurant only) transfer and delete below. */
+/** Restaurant details and owner actions belong together on the Restaurant settings page. */
 export default function RestaurantTab() {
   const isPrimaryOwner = useWorkplace()?.isPrimaryOwner;
+
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection section="restaurant" />

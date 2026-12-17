@@ -1,40 +1,70 @@
-import type RestaurantSettings from '@shared/restaurant_settings';
+import THEMES, { type ThemeName } from '../constants/themes';
 
-type Appearance = NonNullable<RestaurantSettings['appearance']>;
-
-/** Kept on the device, so the next start (and index.html, before the app loads) paints in the restaurant's colours. */
-const KEY = 'restora-appearance';
-const prefersDark = window.matchMedia('(prefers-color-scheme: dark)');
-
-function paint() {
-  let appearance: Partial<Appearance> = {};
-  try {
-    appearance = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-  } catch {
-    // Storage blocked or broken: the default look.
-  }
-  const root = document.documentElement;
-  root.dataset.theme = appearance.theme ?? 'indigo';
-  root.dataset.mode = appearance.mode === 'dark' || (appearance.mode === 'system' && prefersDark.matches) ? 'dark' : 'light';
-  root.dataset.sidebar = appearance.sidebar ?? 'plain';
-  // The browser's bar takes the page's colour.
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+export interface DeviceAppearance {
+  theme: ThemeName;
+  mode: 'light' | 'paper' | 'dark' | 'system';
+  sidebar: 'plain' | 'theme';
 }
 
-// "Follow device": the page changes with the phone or PC.
-prefersDark.addEventListener('change', paint);
+// Reuse the existing local key so an upgrade preserves the colours last used on this browser.
+const KEY = 'restora-appearance';
+const defaults: DeviceAppearance = { theme: 'indigo', mode: 'light', sidebar: 'plain' };
 
-/**
- * Shows the app in the restaurant's appearance (Settings → Appearance): its theme, light or dark (or the device's own
- * setting) and the sidebar. Called whenever `/me` changes; with nothing (signed out) it keeps the last one.
- */
-export default function applyAppearance(appearance?: Appearance) {
-  if (appearance) {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(appearance));
-    } catch {
-      // Not kept: this start still shows it.
-    }
+function readAppearance(): DeviceAppearance {
+  try {
+    const value = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return {
+      theme: THEMES.find(theme => theme.value === value.theme)?.value ?? defaults.theme,
+      mode: ['light', 'dark', 'paper', 'system'].includes(value.mode) ? value.mode : defaults.mode,
+      sidebar: value.sidebar === 'theme' ? 'theme' : 'plain',
+    };
+  } catch {
+    return defaults;
   }
+}
+
+let current = readAppearance();
+const listeners = new Set<() => void>();
+export const getAppearance = () => current;
+export function subscribeAppearance(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function getAppearanceMode() {
+  return current.mode === 'system'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : current.mode;
+}
+
+function paint() {
+  const root = document.documentElement;
+  root.dataset.theme = current.theme;
+  root.dataset.mode = getAppearanceMode();
+  root.dataset.sidebar = current.sidebar;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+  listeners.forEach(listener => listener());
+}
+
+function update(appearance: DeviceAppearance) {
+  current = appearance;
   paint();
+}
+
+export function setAppearance(change: Partial<DeviceAppearance>) {
+  update({ ...current, ...change });
+  try {
+    localStorage.setItem(KEY, JSON.stringify(current));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function startAppearance() {
+  paint();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+  window.addEventListener('storage', event => {
+    if (event.storageArea === window.localStorage && (event.key === KEY || event.key === null)) update(readAppearance());
+  });
 }

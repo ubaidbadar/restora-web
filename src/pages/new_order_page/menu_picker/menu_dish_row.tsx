@@ -10,6 +10,7 @@ import DishPicker from './dish_picker';
 
 interface MenuDishRowProps {
   dish: MenuItem;
+  categoryName?: string;
   groups: AddonGroup[];
   /** What is in a deal; '' for a dish. */
   contents: string;
@@ -19,44 +20,35 @@ interface MenuDishRowProps {
   onQty: (key: string, qty: number) => void;
 }
 
-/**
- * A dish as one row on phones: tap it (or +) to add one with the default options; "Options" picks size and add-ons.
- * Once in the cart, + becomes a stepper (or the count, when the dish is in the order with different options).
- */
-export default function MenuDishRow({ dish, groups, contents, lines, onAdd, onQty }: MenuDishRowProps) {
-  const plain = dish.sizes.length === 1 && groups.length === 0;
+/** A tap adds a plain dish or opens its size and add-on choices; quantity changes stay beside the row. Keep interactive rows in normal layout flow: WebKit can retain stale geometry when content-visibility:auto rows are revealed after scrolling (WebKit bug 321501). */
+export default function MenuDishRow({ dish, categoryName, groups, contents, lines, onAdd, onQty }: MenuDishRowProps) {
+  const hasOptions = dish.sizes.length > 1 || groups.length > 0;
   const qty = lines.reduce((sum, line) => sum + line.qty, 0);
   const defaultAddons = groups.flatMap((group) => (group.min > 0 && group.options.length > 0 ? [group.options[0]!] : []));
   const addDefault = () => onAdd(cartItemOf(dish, dish.sizes[0]!, defaultAddons));
 
+  const trigger = (onClick: () => void) => (
+    <button type="button" onClick={onClick} className="min-w-0 flex-1 cursor-pointer py-1 text-start -outline-offset-2">
+      <span className="block truncate text-sm font-medium text-ink">{dish.name}</span>
+      {categoryName && <span className="block truncate text-xs text-muted">{categoryName}</span>}
+      {contents && <span className="block truncate text-xs text-muted">{contents}</span>}
+      <span className="block text-sm font-semibold tabular-nums text-body">{priceRange(dish.sizes)}</span>
+      {hasOptions && <span className="block pt-0.5 text-xs font-medium text-primary">Choose size & add-ons</span>}
+    </button>
+  );
+
   return (
-    <li className={`flex min-h-14 items-center gap-2 py-1.5 ps-3 pe-2 [content-visibility:auto] [contain-intrinsic-size:auto_3.5rem] ${qty ? 'bg-primary-soft/40' : ''}`}>
-      <button type="button" onClick={addDefault} className="min-w-0 flex-1 cursor-pointer py-1 text-start -outline-offset-2">
-        <span className="block truncate text-sm font-medium text-ink">{dish.name}</span>
-        {contents && <span className="block truncate text-xs text-muted">{contents}</span>}
-        <span className="block text-sm font-semibold tabular-nums text-body">{priceRange(dish.sizes)}</span>
-      </button>
-      {!plain && (
-        <DishPicker
-          dish={dish}
-          groups={groups}
-          contents={contents}
-          onAdd={onAdd}
-          component={({ open }) => (
-            <button type="button" onClick={open} aria-haspopup="dialog" className="min-h-11 shrink-0 cursor-pointer rounded-small px-2 text-xs font-medium text-muted transition-colors hover:bg-sunken hover:text-ink">
-              Options
-            </button>
-          )}
-        />
-      )}
+    <li className={`flex min-h-14 items-center gap-2 py-1.5 ps-3 pe-2 ${qty ? 'bg-primary-soft/40' : ''}`}>
+      {hasOptions
+        ? <DishPicker dish={dish} groups={groups} contents={contents} onAdd={onAdd} component={({ open }) => trigger(open)} />
+        : trigger(addDefault)}
       {qty > 0 && lines.length === 1 ? (
         <QtyStepper itemId={lines[0]!.key} name={dish.name} qty={qty} onChange={onQty} />
-      ) : (
-        <span className="flex shrink-0 items-center gap-1.5">
-          {qty > 0 && <span aria-label={`${qty} in order`} className="min-w-6 rounded-pill bg-primary px-1.5 text-center text-xs leading-5 font-semibold tabular-nums text-on-primary">{qty}</span>}
-          <IconButton icon={Plus} variant="outline" size="sm" aria-label={`Add ${dish.name}`} className="relative after:absolute after:-inset-1.5 after:content-['']" onClick={addDefault} />
-        </span>
-      )}
+      ) : qty > 0 ? (
+        <span aria-label={`${qty} in order`} className="min-w-6 shrink-0 rounded-pill bg-primary px-1.5 text-center text-xs leading-5 font-semibold tabular-nums text-on-primary">{qty}</span>
+      ) : !hasOptions ? (
+        <IconButton icon={Plus} variant="outline" size="sm" aria-label={`Add ${dish.name}`} className="relative after:absolute after:-inset-1.5 after:content-['']" onClick={addDefault} />
+      ) : null}
     </li>
   );
 }

@@ -23,12 +23,14 @@ import dealSchema from './deal_schema';
 interface DealRowProps {
   deal: MenuItem;
   menu: Menu;
+  priority: number;
   onSaved: (deal: MenuItem) => void;
+  onMenuSaved: (items: MenuItem[]) => void;
   onDeleted: () => void;
 }
 
 /** A deal: its price, what is in it, when it is sold, and whether it can be ordered now. */
-export default function DealRow({ deal, menu, onSaved, onDeleted }: DealRowProps) {
+export default function DealRow({ deal, menu, priority, onSaved, onMenuSaved, onDeleted }: DealRowProps) {
   const partSoldOut = menu.items.find((item) => deal.includes.some((part) => part.itemId === item._id) && item.soldOut);
   const hours = saleHours(deal);
   const groups = menu.addonGroups.filter((group) => deal.addonGroupIds.includes(group._id)).map((group) => group.name);
@@ -73,9 +75,9 @@ export default function DealRow({ deal, menu, onSaved, onDeleted }: DealRowProps
         <FormDrawer
           title="Edit deal"
           schema={dealSchema}
-          defaultValues={dealFormValues(deal)}
-          onSave={(values) => api.patch(`/menu/items/${deal._id}`, values).then((res) => onSaved(res.data))}
-          fields={(form) => <DealFields menu={menu} {...form} />}
+          defaultValues={dealFormValues(deal, priority)}
+          onSave={(values) => api.patch(`/menu/items/${deal._id}`, values).then((res) => onMenuSaved(res.data.items))}
+          fields={(form) => <DealFields menu={menu} itemId={deal._id} {...form} />}
           component={({ open }) => <IconButton icon={Pencil} aria-label={`Edit ${deal.name}`} onClick={open} />}
         />
         <AlertModal

@@ -1,24 +1,134 @@
 name: Verify Restora Web
+
 on:
-  push:
-    branches: [dev, main]
   pull_request:
+    branches: [main, dev]
+
 permissions:
+  checks: write
   contents: read
+  pull-requests: write
+
+concurrency:
+  group: restora-web-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FIREBASE_TOOLS_VERSION: '15.39.0'
+
 jobs:
   verify:
-    name: Typecheck, lint, tests and build
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [typecheck, lint, "test --shard=1/2", "test --shard=2/2"]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: yarn
-      - run: corepack enable
-      - run: yarn install --frozen-lockfile --non-interactive
-      - run: yarn verify
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup-web
+
+      - run: yarn ${{ matrix.task }}
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup-web
+
+      - run: yarn build
         env:
-          VITE_API_URL: https://dev.restora.live
-          VITE_APP_URL: https://dev-app.restora.live
+          VITE_API_URL: ${{ github.base_ref == 'dev' && 'https://dev.restora.live' || 'https://restora.live' }}
+          VITE_APP_URL: ${{ github.base_ref == 'dev' && 'https://dev-app.restora.live' || 'https://app.restora.live' }}
+
+      - name: Share the production build with browser tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: restora-web-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  smoke:
+    needs: build
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup-web
+
+      - name: Download the production build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: restora-web-dist
+          path: dist/
+
+      - name: Install isolated browser test harness
+        run: npm install --prefix .github/order-page-e2e --no-audit --no-fund --no-save --no-package-lock @playwright/test@1.66.0 @axe-core/playwright@4.14.1
+
+      - name: Validate browser test discovery
+        working-directory: .github/order-page-e2e
+        run: npx playwright test --list --config=playwright.config.cjs
+
+      - name: Install Chromium for the fast PR smoke suite
+        working-directory: .github/order-page-e2e
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+
+      - name: Run desktop, mouse-laptop, tablet and phone smoke profiles
+        working-directory: .github/order-page-e2e
+        run: >
+          npx playwright test --config=playwright.config.cjs
+          --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+          --project=chromium-desktop
+          --project=chromium-laptop-mouse
+          --project=chromium-tablet
+          --project=chromium-phone
+          --project=chromium-small-phone
+
+      - name: Upload browser report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: new-order-browser-smoke-${{ matrix.shard }}
+          path: |
+            .github/order-page-e2e/test-results
+            .github/order-page-e2e/playwright-report
+          retention-days: 7
+          if-no-files-found: warn
+
+  browser-quality:
+    name: Playwright UI, journeys and accessibility
+    needs: [verify, build, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Download the production build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: restora-web-dist
+          path: dist/
+
+      - name: Reuse only the pinned Firebase CLI installation
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ runner.temp }}/firebase-npm/_npx
+          key: firebase-cli-${{ runner.os }}-${{ runner.arch }}-${{ env.FIREBASE_TOOLS_VERSION }}
+
+      - name: Deploy Firebase preview after all checks pass
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
+        env:
+          npm_config_cache: ${{ runner.temp }}/firebase-npm
+        with:
+          firebaseToolsVersion: ${{ env.FIREBASE_TOOLS_VERSION }}
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RESTORA_LIVE }}
+          projectId: restora-live

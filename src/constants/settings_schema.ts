@@ -20,9 +20,11 @@ const settingsSchema = z.object({
       ntn: z.string().trim().max(30, 'Up to 30 characters'),
       strn: z.string().trim().max(30, 'Up to 30 characters'),
       footer: z.string().trim().max(160, 'Keep it to 160 characters'),
+      showVerificationQr: z.boolean(),
     })
     .partial()
     .optional(),
+  kitchen: z.object({ layout: z.enum(['standard', 'lite']) }).partial().optional(),
 });
 
 export default settingsSchema;

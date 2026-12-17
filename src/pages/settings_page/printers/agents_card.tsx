@@ -1,131 +1,51 @@
-import { Download, Plus } from "lucide-react";
-import FormDrawer from "../../../components/form_drawer";
-import SectionCard from "../../../components/section_card";
-import SkeletonList from "../../../components/skeleton_list";
-import api from "../../../config/api";
-import AGENT_DOWNLOAD_URL from "../../../constants/agent_download_url";
-import useGet from "../../../hooks/useGet";
-import type MenuCategory from "../../../types/menu_category";
-import type PrintAgent from "../../../types/print_agent";
-import Button from "../../../ui/button";
-import Input from "../../../ui/input";
-import fieldError from "../../../utils/field_error";
-import toast from "../../../utils/toast";
-import AgentRow from "./agent_row";
-import agentSchema from "./agent_schema";
-import SetupCard from "./setup_card";
-import ThisPc from "./this_pc";
+import { useEffect, useState } from 'react';
+import { Download, RefreshCw } from 'lucide-react';
+import SectionCard from '../../../components/section_card';
+import SkeletonList from '../../../components/skeleton_list';
+import useGet from '../../../hooks/useGet';
+import type MenuCategory from '../../../types/menu_category';
+import type PrintAgent from '../../../types/print_agent';
+import Button from '../../../ui/button';
+import AgentRow from './agent_row';
+import BrowserPrinterRow from './browser_printer_row';
 
-/**
- * The branch's print agents with their printers. Until one has paired, the setup steps stand in their place; after
- * that, adding another PC gives its pairing code in its row.
- */
-export default function AgentsCard({
-  categories,
-}: {
-  categories: MenuCategory[];
-}) {
-  const {
-    data: agents = [],
-    loading,
-    get,
-    update,
-  } = useGet<PrintAgent[]>("/print-agents");
-  const replace = (saved: PrintAgent) =>
-    update((current) =>
-      current?.map((item) => (item._id === saved._id ? saved : item)),
-    );
-  const add = (saved: PrintAgent) =>
-    update((current) => [...(current ?? []), saved]);
-
-  // Once the list is known: the agent on this PC, if it has not paired yet, pairs by itself.
-  const thisPc = !loading && (
-    <ThisPc
-      waiting={agents.find((agent) => !agent.lastSeenAt && agent.pairing)}
-      onPaired={() => get()}
-    />
-  );
-
-  if (!loading && !agents.some((agent) => agent.lastSeenAt)) {
-    return (
-      <div className="flex flex-col gap-4">
-        {thisPc}
-        <SetupCard
-          agent={agents[0]}
-          onAdded={add}
-          onSaved={replace}
-          onRefresh={() => get()}
-        />
-      </div>
-    );
-  }
-
+export default function AgentsCard({ categories }: { categories: MenuCategory[] }) {
+  const { data: agents = [], loading, get, update } = useGet<PrintAgent[]>('/print-agents');
+  const [now, setNow] = useState(Date.now);
+  const desktops = agents.filter(agent => agent.client === 'desktop');
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      setNow(Date.now());
+      if (navigator.onLine) get();
+    };
+    const timer = window.setInterval(refresh, 5_000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('online', refresh);
+    };
+  }, [get]);
   return (
-    <div className="flex flex-col gap-4">
-      {thisPc}
-      <SectionCard
-        title="PCs and printers"
-        description="Name each printer and say what it prints. Kitchen slips can go to one printer per category."
-        flush
-        action={
-          <div className="flex gap-2">
-            <Button
-              as="a"
-              href={AGENT_DOWNLOAD_URL}
-              target="_blank"
-              rel="noreferrer"
-              variant="ghost"
-              icon={Download}
-            >
-              Get the agent
-            </Button>
-            <FormDrawer
-              title="Add a PC"
-              schema={agentSchema}
-              defaultValues={{ name: "Counter PC" }}
-              submitLabel="Get pairing code"
-              onSave={(values) =>
-                api.post("/print-agents", values).then((res) => {
-                  add(res.data);
-                  toast.success("Type the pairing code into the agent");
-                })
-              }
-              fields={({ register, errors }) => (
-                <Input
-                  label="PC name"
-                  dir="auto"
-                  required
-                  autoFocus
-                  placeholder="e.g. Counter PC"
-                  {...register("name")}
-                  error={fieldError(errors, "name")}
-                />
-              )}
-              component={({ open }) => (
-                <Button variant="outline" icon={Plus} onClick={open}>
-                  Add a PC
-                </Button>
-              )}
-            />
-          </div>
-        }
-      >
-        {loading && <SkeletonList rows={2} variant="lines" />}
-        <ul className="divide-y divide-border">
-          {agents.map((agent) => (
-            <AgentRow
-              key={agent._id}
-              agent={agent}
-              categories={categories}
-              onSaved={replace}
-              onRemoved={(id) =>
-                update((current) => current?.filter((item) => item._id !== id))
-              }
-              onRefresh={() => get()}
-            />
-          ))}
-        </ul>
-      </SectionCard>
-    </div>
+    <SectionCard title="Printers" description="Printers available on this browser and connected Windows computers." flush
+      action={<Button variant="outline" icon={RefreshCw} onClick={() => get()}>Refresh list</Button>}>
+      {loading && <SkeletonList rows={2} variant="lines" />}
+      {!loading && !desktops.length && (
+        <div className="flex flex-col items-start gap-3 px-5 py-4 text-sm text-muted">
+          <p className="font-medium text-ink">Set up printing</p>
+          <p>Open Restora PC and configure its installed printers.</p>
+          <Button as="a" href="https://github.com/ubaidbadar/restora-pc/releases" target="_blank" rel="noreferrer" variant="outline" icon={Download}>Get Restora PC</Button>
+        </div>
+      )}
+      <ul className="divide-y divide-border">
+        <BrowserPrinterRow />
+        {desktops.map(agent => <AgentRow key={agent._id} agent={agent} now={now} categories={categories}
+          onSaved={saved => update(current => current?.map(item => item._id === saved._id ? saved : item))} />)}
+      </ul>
+    </SectionCard>
   );
 }

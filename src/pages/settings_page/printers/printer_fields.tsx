@@ -1,34 +1,27 @@
+import Input from '../../../ui/input';
+import { useWatch } from 'react-hook-form';
+import ReceiptLayout from './receipt_layout';
 import type FormComponentProps from '../../../types/form_component_props';
 import type MenuCategory from '../../../types/menu_category';
 import Checkbox from '../../../ui/checkbox';
-import Input from '../../../ui/input';
-import Select from '../../../ui/select';
-import fieldError from '../../../utils/field_error';
 import PrinterCategories from './printer_categories';
 
-interface PrinterFieldsProps extends FormComponentProps {
-  categories: MenuCategory[];
-}
-
-const WIDTHS = [
-  { value: '48', label: '80 mm roll' },
-  { value: '32', label: '58 mm roll' },
-];
-
-/** What staff call a printer, what it prints, and the paper it has. */
-export default function PrinterFields({ categories, ...form }: PrinterFieldsProps) {
-  const { register, errors, control } = form;
+export default function PrinterFields({ categories, register, control, errors, setValue }: FormComponentProps & { categories: MenuCategory[] }) {
+  const selected = useWatch({ control, name: 'width' });
   return (
     <>
-      <Input label="Name" dir="auto" required autoFocus placeholder="e.g. Kitchen, Bar, Counter" {...register('label')} error={fieldError(errors, 'label')} />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium text-ink">Prints</legend>
-        <Checkbox label="Kitchen slips" value="kitchen" {...register('prints')} />
+      <Input label="Printer name" maxLength={30} error={errors.label?.message as string} {...register('label')} />
+      <fieldset className="flex min-w-0 flex-col gap-2">
+        <legend className="mb-2 text-heading text-ink">Use this printer for</legend>
         <Checkbox label="Customer receipts" value="receipt" {...register('prints')} />
+        <Checkbox label="Kitchen slips" value="kitchen" {...register('prints')} />
       </fieldset>
       <PrinterCategories register={register} control={control} categories={categories} />
-      <Select label="Paper" options={WIDTHS} {...register('width')} />
-      <Input label="Copies" type="number" inputMode="numeric" min={1} max={5} {...register('copies')} error={fieldError(errors, 'copies')} />
+      <div className="border-t border-border pt-4">
+        <ReceiptLayout control={control} register={register} setValue={setValue}
+          paper={Number(selected) === 32 ? '58' : '80'}
+          onPaper={value => setValue('width', value === '58' ? 32 : 48, { shouldDirty: true })} />
+      </div>
     </>
   );
 }

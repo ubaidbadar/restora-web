@@ -1,0 +1,41 @@
+name: Live browser and PWA smoke (read-only)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/browser-smoke/**'
+      - '.github/workflows/live-browser-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: .github/browser-smoke
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22"
+      - name: Install isolated Playwright test harness
+        run: npm install --prefix . --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.66.0
+      - name: Install headless Chromium
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/install-chromium.sh"
+      - name: Exercise signed-out live app on desktop and phone
+        run: npx playwright test
+      - name: Upload browser traces and screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-browser-pwa-smoke
+          path: |
+            .github/browser-smoke/test-results
+            .github/browser-smoke/playwright-report
+          retention-days: 7
+          if-no-files-found: warn

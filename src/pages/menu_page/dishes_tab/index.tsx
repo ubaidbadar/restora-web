@@ -20,6 +20,7 @@ import getAxiosMessage from '../../../utils/get_axios_message';
 import toast from '../../../utils/toast';
 import DishRow from './dish_row';
 import dishSchema from './dish_schema';
+import menuItemPriorities from '../../../utils/menu_item_priorities';
 
 /** Every dish, narrowed by the search text and category kept in the URL. */
 export default function DishesTab({ menu, onUpdate }: MenuTabProps) {
@@ -33,6 +34,7 @@ export default function DishesTab({ menu, onUpdate }: MenuTabProps) {
   // Deals have their own tab.
   const shown = filterMenu({ ...menu, items: menu.items.filter((item) => !item.includes?.length) }, search, category);
   const save = (dish: MenuItem) => onUpdate({ items: upsertById(menu.items, dish) });
+  const priorities = menuItemPriorities(menu.items);
 
   if (!menu.categories.length) {
     return (
@@ -68,8 +70,8 @@ export default function DishesTab({ menu, onUpdate }: MenuTabProps) {
           <FormDrawer
             title="Add dish"
             schema={dishSchema}
-            defaultValues={{ categoryId: category === ALL_CATEGORIES ? '' : category, sizes: [{ name: '', price: '' }], addonGroupIds: [], hidden: false, photo: undefined }}
-            onSave={(values) => api.post('/menu/items', values).then((res) => save(res.data))}
+            defaultValues={{ categoryId: category === ALL_CATEGORIES ? '' : category, priority: category === ALL_CATEGORIES ? 1 : menu.items.filter((item) => item.categoryId === category).length + 1, sizes: [{ name: '', price: '' }], addonGroupIds: [], hidden: false, photo: undefined }}
+            onSave={(values) => api.post('/menu/items', values).then((res) => onUpdate({ items: res.data.items }))}
             fields={(form) => <DishFields menu={menu} {...form} />}
             component={({ open }) => (
               <Button icon={Plus} onClick={open}>
@@ -86,7 +88,14 @@ export default function DishesTab({ menu, onUpdate }: MenuTabProps) {
         items={shown}
         rowHeight={80}
         renderRow={(dish) => (
-          <DishRow dish={dish} menu={menu} onSaved={save} onDeleted={() => onUpdate({ items: menu.items.filter((item) => item._id !== dish._id) })} />
+          <DishRow
+            dish={dish}
+            menu={menu}
+            priority={priorities.get(dish._id) ?? 1}
+            onSaved={save}
+            onMenuSaved={(items) => onUpdate({ items })}
+            onDeleted={() => onUpdate({ items: menu.items.filter((item) => item._id !== dish._id) })}
+          />
         )}
       />
     </div>

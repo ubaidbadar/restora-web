@@ -8,10 +8,12 @@ import Badge from '../../../ui/badge';
 import IconButton from '../../../ui/icon_button';
 import toast from '../../../utils/toast';
 import PrinterFields from './printer_fields';
+import printerHealth from './printer_health';
 import printerSchema from './printer_schema';
 
 interface PrinterRowProps {
   agent: PrintAgent;
+  now: number;
   printer: Printer;
   categories: MenuCategory[];
   onSaved: (agent: PrintAgent) => void;
@@ -21,39 +23,44 @@ interface PrinterRowProps {
 function summary(printer: Printer, categories: MenuCategory[]) {
   const names = categories.filter((category) => printer.categoryIds.includes(category._id)).map((category) => category.name);
   return [
-    printer.prints.includes('kitchen') && `Kitchen slips${names.length ? ` (${names.join(', ')})` : ''}`,
+    printer.prints.includes('kitchen') && (printer.categoryIds.length
+      ? `Kitchen slips (${names.length ? names.join(', ') : 'selected categories'})`
+      : 'Kitchen slips (all categories)'),
     printer.prints.includes('receipt') && 'Receipts',
+    printer.width === 32 ? '58 mm' : '80 mm',
     !printer.prints.length && 'Not used yet',
-    printer.width === 48 ? '80 mm' : '58 mm',
-    printer.copies > 1 && `${printer.copies} copies`,
   ]
     .filter(Boolean)
     .join(' · ');
 }
 
-export default function PrinterRow({ agent, printer, categories, onSaved }: PrinterRowProps) {
+export default function PrinterRow({ agent, now, printer, categories, onSaved }: PrinterRowProps) {
+  const health = printerHealth(printer, agent.printerStatuses, now);
   return (
     <li className="flex min-h-14 items-center justify-between gap-2 py-2 ps-5 pe-3 sm:ps-6 sm:pe-4">
       <span className="min-w-0">
         <span className="flex items-center gap-2">
-          <bdi className="truncate font-medium text-ink">{printer.label}</bdi>
-          {!printer.present && <Badge variant="warning">Not found</Badge>}
+          <bdi className="truncate font-medium text-ink">{printer.label || printer.systemName}</bdi>
+          {health && <Badge variant={health.variant}>{health.label}</Badge>}
         </span>
-        <bdi className="block truncate text-sm text-muted">{printer.systemName}</bdi>
+        {printer.label && printer.label !== printer.systemName && <bdi className="block break-all text-sm text-muted">{printer.systemName}</bdi>}
         <span className="block truncate text-sm text-muted">{summary(printer, categories)}</span>
       </span>
       <FormDrawer
-        title={`Edit ${printer.label}`}
+        title={printer.systemName}
         schema={printerSchema}
-        defaultValues={{ label: printer.label, prints: printer.prints, categoryIds: printer.categoryIds, width: String(printer.width), copies: printer.copies }}
+        defaultValues={{ calibration: printer.calibration ?? { darkerText: true }, label: printer.label, width: printer.width, prints: printer.prints, categoryIds: printer.categoryIds }}
         onSave={(values) =>
-          api.patch(`/print-agents/${agent._id}/printers/${encodeURIComponent(printer.systemName)}`, values).then((res) => {
+          api.patch<PrintAgent>(`/print-agents/${agent._id}/printers/${encodeURIComponent(printer.systemName)}`, { ...printerSchema.parse(values), copies: printer.copies }).then((res) => {
+            if (!res.data.printers.find(p => p.systemName === printer.systemName)?.calibration) {
+              throw Error('Printer layout could not be saved. Try again after the server updates.');
+            }
             onSaved(res.data);
             toast.success('Printer saved');
           })
         }
         fields={(form) => <PrinterFields categories={categories} {...form} />}
-        component={({ open }) => <IconButton icon={Pencil} aria-label={`Edit ${printer.label}`} onClick={open} />}
+        component={({ open }) => <IconButton icon={Pencil} aria-label={`Edit ${printer.label || printer.systemName}`} onClick={open} />}
       />
     </li>
   );

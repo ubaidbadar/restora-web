@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import Can from '../../../components/can';
 import FormDrawer from '../../../components/form_drawer';
 import type MenuCategory from '../../../types/menu_category';
@@ -14,14 +14,13 @@ interface CategoryRowProps {
   category: MenuCategory;
   /** How many dishes are in it. */
   dishes: number;
-  first: boolean;
-  last: boolean;
-  onMove: (step: -1 | 1) => void;
-  onSaved: (category: MenuCategory) => void;
+  priority: number;
+  priorityLimit: number;
+  onSaved: (categories: MenuCategory[]) => void;
   onDeleted: () => void;
 }
 
-export default function CategoryRow({ category, dishes, first, last, onMove, onSaved, onDeleted }: CategoryRowProps) {
+export default function CategoryRow({ category, dishes, priority, priorityLimit, onSaved, onDeleted }: CategoryRowProps) {
   const remove = () => {
     if (dishes) {
       toast.error(`${category.name} still has dishes`);
@@ -44,15 +43,13 @@ export default function CategoryRow({ category, dishes, first, last, onMove, onS
           {dishes} {dishes === 1 ? 'dish' : 'dishes'}
         </p>
       </div>
-      <IconButton icon={ArrowUp} aria-label={`Move ${category.name} up`} disabled={first} onClick={() => onMove(-1)} />
-      <IconButton icon={ArrowDown} aria-label={`Move ${category.name} down`} disabled={last} onClick={() => onMove(1)} />
       <Can permission="menu:update">
         <FormDrawer
           title="Edit category"
           schema={categorySchema}
-          defaultValues={{ name: category.name }}
-          onSave={(values) => api.patch(`/menu/categories/${category._id}`, { name: values.name }).then((res) => onSaved(res.data))}
-          fields={(form) => <CategoryFields {...form} />}
+          defaultValues={{ name: category.name, priority }}
+          onSave={(values) => api.patch(`/menu/categories/${category._id}`, values).then((res) => onSaved(res.data.categories))}
+          fields={(form) => <CategoryFields maxPriority={priorityLimit} {...form} />}
           component={({ open }) => <IconButton icon={Pencil} aria-label={`Edit ${category.name}`} onClick={open} />}
         />
         <AlertModal

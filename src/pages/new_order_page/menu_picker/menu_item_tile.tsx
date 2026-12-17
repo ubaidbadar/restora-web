@@ -1,5 +1,3 @@
-import { SlidersHorizontal } from 'lucide-react';
-import IconButton from '../../../ui/icon_button';
 import type AddonGroup from '../../../types/addon_group';
 import type CartItem from '../../../types/cart_item';
 import type MenuItem from '../../../types/menu_item';
@@ -9,6 +7,7 @@ import DishPicker from './dish_picker';
 
 interface MenuItemTileProps {
   dish: MenuItem;
+  categoryName?: string;
   groups: AddonGroup[];
   /** What is in a deal; '' for a dish. */
   contents: string;
@@ -19,44 +18,37 @@ interface MenuItemTileProps {
   onQty?: (key: string, qty: number) => void;
 }
 
-const tileButton = 'flex min-h-0 flex-1 cursor-pointer flex-col items-start rounded-card p-3 text-start -outline-offset-2';
+const tileButton = 'flex min-h-28 w-full flex-1 cursor-pointer flex-col items-start rounded-card p-3 text-start -outline-offset-2';
 
-/**
- * Tap a dish to add one with default options immediately; a dish with sizes or add-ons also provides an Options button.
- * Once in the order, a dish is outlined with its count; quantities change in the order panel.
- */
-export default function MenuItemTile({ dish, groups, contents, lines, onAdd }: MenuItemTileProps) {
-  const plain = dish.sizes.length === 1 && groups.length === 0;
+/** A tap adds a plain dish or opens its size and add-on choices; the selected quantity stays visible on the tile. */
+export default function MenuItemTile({ dish, categoryName, groups, contents, lines, onAdd }: MenuItemTileProps) {
+  const hasOptions = dish.sizes.length > 1 || groups.length > 0;
   const qty = lines.reduce((sum, line) => sum + line.qty, 0);
-
   const defaultSize = dish.sizes[0]!;
   const defaultAddons = groups.flatMap((group) => (group.min > 0 && group.options.length > 0 ? [group.options[0]!] : []));
   const handleAddDefault = () => onAdd(cartItemOf(dish, defaultSize, defaultAddons));
 
+  const trigger = (onClick: () => void) => (
+    <button type="button" onClick={onClick} title={contents || undefined} className={tileButton}>
+      <span className="wrap-break-word text-sm leading-5 font-medium text-ink">{dish.name}</span>
+      {categoryName && <span className="mt-0.5 block w-full truncate text-xs text-muted">{categoryName}</span>}
+      <span className="mt-auto flex w-full items-end justify-between gap-2 pt-2">
+        <span className="min-w-0 wrap-break-word text-sm font-semibold tabular-nums text-ink">{priceRange(dish.sizes)}</span>
+        {qty > 0 && (
+          <span aria-label={`${qty} in order`} className="pointer-events-none min-w-6 shrink-0 rounded-pill bg-primary px-1.5 text-center text-xs leading-6 font-semibold tabular-nums text-on-primary">
+            {qty}
+          </span>
+        )}
+      </span>
+      {hasOptions && <span className="pt-2 text-xs font-medium text-primary">Choose size & add-ons</span>}
+    </button>
+  );
+
   return (
-    <li className={`relative flex h-24 flex-col rounded-card bg-surface shadow-card transition-shadow ${qty ? 'ring-2 ring-primary' : 'hover:shadow-lg'}`}>
-      <button type="button" onClick={handleAddDefault} title={contents || undefined} className={tileButton}>
-        <span className={`line-clamp-2 text-sm leading-5 font-medium text-ink ${plain ? '' : 'pe-7'}`}>{dish.name}</span>
-        <span className={`mt-auto truncate text-sm font-semibold tabular-nums text-ink ${qty ? 'max-w-[calc(100%-2.25rem)]' : 'max-w-full'}`}>{priceRange(dish.sizes)}</span>
-      </button>
-      {/* In the corner, clear of the name (it leaves room) and the price (shown in full). */}
-      {!plain && (
-        <DishPicker
-          dish={dish}
-          groups={groups}
-          contents={contents}
-          onAdd={onAdd}
-          component={({ open }) => (
-            <IconButton type='button' icon={SlidersHorizontal} size="sm" aria-label={`Options for ${dish.name}`} aria-haspopup="dialog" title="Size and add-ons" className="absolute end-1 top-1" onClick={open} />
-          )}
-        />
-      )}
-      {/* The count only: quantities change in the order panel beside the tiles. */}
-      {qty > 0 && (
-        <span aria-label={`${qty} in order`} className="pointer-events-none absolute end-2 bottom-2 min-w-6 rounded-pill bg-primary px-1.5 text-center text-xs leading-6 font-semibold tabular-nums text-on-primary">
-          {qty}
-        </span>
-      )}
+    <li className={`relative flex min-h-28 flex-col rounded-card bg-surface shadow-card transition-shadow ${qty ? 'ring-2 ring-primary' : 'hover:shadow-lg'}`}>
+      {hasOptions
+        ? <DishPicker dish={dish} groups={groups} contents={contents} onAdd={onAdd} component={({ open }) => trigger(open)} />
+        : trigger(handleAddDefault)}
     </li>
   );
 }

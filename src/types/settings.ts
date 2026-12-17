@@ -1,5 +1,6 @@
 import type PaymentMethod from './payment_method';
 import type TemplateKey from './template_key';
+import type { KitchenLayout } from '@shared/restaurant_settings';
 
 export default interface Settings {
   restaurantName: string;
@@ -13,7 +14,9 @@ export default interface Settings {
   taxByPaymentMethod: Record<PaymentMethod, number>;
   whatsappTemplates: Record<TemplateKey, string>;
   /** Tax numbers and a closing line printed on customer receipts; each is left off while empty. */
-  receipt?: { ntn?: string; strn?: string; footer?: string };
+  receipt?: { ntn?: string; strn?: string; footer?: string; showVerificationQr?: boolean };
+  /** The restaurant-wide kitchen ticket design. */
+  kitchen?: { layout?: KitchenLayout };
   /** When the settings were last saved. */
   updatedAt?: string;
 }

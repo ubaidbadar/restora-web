@@ -43,6 +43,10 @@ export default defineConfig(({ command, mode }) => {
           start_url: '/',
           scope: '/',
           display: 'standalone',
+          // Native Restora Agent launches the installed PWA through a registered OS protocol.
+          protocol_handlers: [{ protocol: 'web+restora', url: '/?restoraLaunch=%s' }],
+          // A native PC Agent launch should focus an open Restora window without navigating away from an in-progress order.
+          launch_handler: { client_mode: 'focus-existing' },
           orientation: 'any',
           background_color: CANVAS,
           theme_color: CANVAS,
@@ -52,6 +56,7 @@ export default defineConfig(({ command, mode }) => {
             { src: '/pwa-64.png', sizes: '64x64', type: 'image/png' },
             { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
             { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
+            { src: '/pwa-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
             { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
             { src: '/pwa-monochrome-512.png', sizes: '512x512', type: 'image/png', purpose: 'monochrome' },
           ],
@@ -72,6 +77,7 @@ export default defineConfig(({ command, mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
           globIgnores: ['screenshots/**', 'og-image.png'],
           navigateFallback: 'index.html',
+          navigateFallbackDenylist: [/^\/\.well-known\//],
           cleanupOutdatedCaches: true,
           // Alerts for guests' orders and calls (web push).
           importScripts: ['/push_sw.js'],

@@ -7,6 +7,8 @@ export default function PrintersTab() {
   // Only the category names are needed (to pick what a kitchen printer prints); the answer is shared with the Menu page.
   const { data: menu } = useGet<Menu>('/menu');
   return (
-    <AgentsCard categories={menu?.categories ?? []} />
+    <div className="flex flex-col gap-6">
+      <AgentsCard categories={menu?.categories ?? []} />
+    </div>
   );
 }

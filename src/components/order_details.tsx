@@ -1,4 +1,5 @@
 import ORDER_TYPE_LABELS from '../constants/order_type_labels';
+import { paymentText } from '../utils/payment_breakdown';
 import PAYMENT_LABELS from '../constants/payment_labels';
 import STATUS_LABELS from '../constants/status_labels';
 import WhatsAppLink from './whatsapp_link';
@@ -30,8 +31,9 @@ function receiptText(order: Order, restaurantName: string): string {
     ...(order.discount ? [`Discount: -${formatRs(order.discount)}`] : []),
     order.paymentMethod ? `Tax (${order.taxRate}%): ${formatRs(order.tax)}` : 'Tax: added when paid',
     ...(order.deliveryFee ? [`Delivery: ${formatRs(order.deliveryFee)}`] : []),
+    ...(order.serviceCharge ? [`Service charge: ${formatRs(order.serviceCharge)}`] : []),
     `Total: ${formatRs(order.total)}`,
-    order.paymentMethod ? `${PAYMENT_LINES[order.paymentStatus]} ${PAYMENT_LABELS[order.paymentMethod]}` : 'Not paid yet',
+    order.payments?.length ? paymentText(order.payments) : order.paymentMethod ? `${PAYMENT_LINES[order.paymentStatus]} ${PAYMENT_LABELS[order.paymentMethod]}` : 'Not paid yet',
     '',
     'Thank you!',
   ];
@@ -68,13 +70,13 @@ export default function OrderDetails({ order }: OrderDetailsProps) {
           </li>
         ))}
       </ul>
-      <TotalsList totals={order} taxRate={order.paymentMethod ? order.taxRate : null} deliveryFee={order.deliveryFee} />
+      <TotalsList totals={order} taxRate={order.paymentMethod ? order.taxRate : null} deliveryFee={order.deliveryFee} serviceChargeType={order.serviceChargeType} serviceChargeValue={order.serviceChargeValue} />
       <p className="-mt-2 flex justify-between border-t border-border pt-3 text-xl font-semibold">
         <span>Total</span>
         <span className="tabular-nums">{formatRs(order.total)}</span>
       </p>
-      <p className="rounded-control bg-sunken px-3 py-2 text-sm text-body">{[PAYMENT_TEXT[order.paymentStatus], order.paymentMethod && PAYMENT_LABELS[order.paymentMethod]].filter(Boolean).join(' · ')}</p>
-      {customer && <WhatsAppLink phone={customer.phone} message={receiptText(order, restaurantName)}>Send receipt on WhatsApp</WhatsAppLink>}
+      <p className="rounded-control bg-sunken px-3 py-2 text-sm text-body">{paymentText(order.payments) || [PAYMENT_TEXT[order.paymentStatus], order.paymentMethod && PAYMENT_LABELS[order.paymentMethod]].filter(Boolean).join(' · ')}</p>
+      {customer?.phone && <WhatsAppLink phone={customer.phone} message={receiptText(order, restaurantName)}>Send receipt on WhatsApp</WhatsAppLink>}
     </div>
   );
 }

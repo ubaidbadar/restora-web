@@ -14,6 +14,8 @@ interface TabsProps<T extends string> {
   wrap?: boolean;
   /** Stretch across the row, the options sharing the width (a form's segmented choice). */
   fill?: boolean;
+  /** Give each option the same width. */
+  equal?: boolean;
   /** Show the label above the strip (a group in a form), instead of only to screen readers. */
   showLabel?: boolean;
   className?: string;
@@ -25,17 +27,17 @@ interface TabsProps<T extends string> {
  * arrow keys move between options. Filters and longer choices are `ui/chips`, a choice that changes what happens next
  * is `ui/choice_cards`, parts of a page are `ui/page_tabs`.
  */
-export default function Tabs<T extends string>({ name, label, options, value, onChange, register, wrap = false, fill = false, showLabel = false, className = '' }: TabsProps<T>) {
+export default function Tabs<T extends string>({ name, label, options, value, onChange, register, wrap = false, fill = false, equal = false, showLabel = false, className = '' }: TabsProps<T>) {
   return (
     <fieldset className={`min-w-0 ${className}`}>
       <legend className={showLabel ? 'mb-2 text-sm font-semibold text-ink' : 'sr-only'}>{label}</legend>
       {/* A fieldset can't be a flex box in every browser, so the track is the div inside it. */}
-      <div className={`flex max-w-full gap-1 rounded-control border border-border bg-sunken p-1 ${fill ? '' : 'w-fit'} ${wrap ? 'flex-wrap' : 'hide-scrollbar overflow-x-auto'}`}>
+      <div className={`max-w-full gap-1 rounded-control border border-border bg-sunken p-1 ${fill ? '' : 'w-fit'} ${equal ? 'grid grid-flow-col auto-cols-fr' : 'flex'} ${wrap ? 'flex-wrap' : 'hide-scrollbar overflow-x-auto'}`}>
         {options.map((option) => (
           <label
             key={option.value}
             // On a narrow screen the picked tab may sit past the edge (e.g. ?tab=account): bring it into view.
-            ref={!register && option.value === value ? (element) => element?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
+            ref={!wrap && !register && option.value === value ? (element) => element?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) : undefined}
             // `relative` holds the sr-only radio inside its label: otherwise, past the edge of a scrolling strip, it widens the page.
             className="group relative flex min-h-9 shrink-0 grow cursor-pointer items-center justify-center gap-2 rounded-small px-3 py-1.5 text-center text-sm font-medium whitespace-nowrap text-body transition-colors hover:text-ink has-checked:bg-surface has-checked:font-semibold has-checked:text-ink has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-focus"
           >

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetBreakpoints } from '../../hooks/useBreakpoint';
 import useAuthStore from '../../store/auth_store';
 import sampleMe from '../../test/sample_me';
+import useOutboxStore from '../../store/outbox_store';
 import type Order from '../../types/order';
 import api from '../../config/api';
 import BoardColumns from './board_columns';
@@ -24,7 +25,10 @@ function setWide(wide: boolean) {
 const tokensShown = () => screen.queryAllByText(/#\d+$/).map((element) => element.textContent!.replace('Token ', ''));
 
 beforeEach(() => {
+  vi.mocked(api.request).mockReset();
+  vi.mocked(api.post).mockReset();
   useAuthStore.getState().setMe(sampleMe());
+  useOutboxStore.setState({ online: true, items: [] });
   // jsdom has no scrolling; the status tabs bring the picked one into view.
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -66,6 +70,34 @@ describe('Orders board', () => {
     expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
   });
 
+  it('lets staff mark an accepted in-progress order complete directly', async () => {
+    setWide(false);
+    const onOrderUpdated = vi.fn();
+    const completed = { ...ORDERS[0]!, status: 'completed' as const };
+    vi.mocked(api.request).mockResolvedValue({ data: completed });
+
+    render(<MemoryRouter><BoardColumns orders={ORDERS} onOrderUpdated={onOrderUpdated} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'More for order 1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark as complete' }));
+
+    await waitFor(() => expect(api.request).toHaveBeenCalledWith({
+      method: 'patch',
+      url: '/orders/a',
+      data: { status: 'completed' },
+    }));
+    expect(onOrderUpdated).toHaveBeenCalledWith(completed);
+  });
+
+  it('does not offer direct completion for unaccepted QR or already completed orders', () => {
+    setWide(true);
+    render(<MemoryRouter><BoardColumns orders={[...ORDERS, order('g', 6, 'pending')]} /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'More for order 6' }));
+    expect(screen.queryByRole('menuitem', { name: 'Mark as complete' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More for order 5' }));
+    expect(screen.queryByRole('menuitem', { name: 'Mark as complete' })).toBeNull();
+  });
+
   it('asks why before cancelling and sends the reason', async () => {
     setWide(false);
     vi.mocked(api.request).mockResolvedValue({ data: { ...ORDERS[0], status: 'cancelled' } });
@@ -82,6 +114,24 @@ describe('Orders board', () => {
     await waitFor(() => expect(api.request).toHaveBeenCalledWith({ method: 'post', url: '/orders/a/cancel', data: { reason: 'other', note: 'Guest paid at another counter' } }));
   });
 
+  it('splits a bill once and sends only the unpaid balance to Khata', async () => {
+    setWide(false);
+    const bill = { ...ORDERS[0]!, customerId: 'c1', items: [{ name: 'Tea', itemId: 'tea', price: 100, qty: 1 }] };
+    vi.mocked(api.post).mockResolvedValue({ data: bill });
+    render(<MemoryRouter><BoardColumns orders={[bill]} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(await screen.findByText('Split bill'));
+    const balance = screen.getByRole('combobox', { name: /Balance/ });
+    expect(balance.textContent).not.toContain('Card');
+    fireEvent.click(screen.getByText('Half'));
+    fireEvent.change(balance, { target: { value: 'khata' } });
+    fireEvent.click(screen.getByText('Record part payment'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/orders/a/payment', expect.objectContaining({
+      paymentMethod: 'split', paymentRequestId: expect.any(String),
+      payments: [{ method: 'cash', amount: 57 }, { method: 'khata', amount: 58 }],
+    })));
+  });
+
   it('allows recording payment for completed orders that are unpaid', async () => {
     setWide(false);
     const onOrderUpdated = vi.fn();
@@ -91,6 +141,7 @@ describe('Orders board', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Done/ }));
     expect(tokensShown()).toEqual(['#5']);
     expect(screen.getByText('Unpaid')).toBeTruthy();
+    expect(screen.queryByLabelText('Mark order as complete')).toBeNull();
 
     const payButton = screen.getByRole('button', { name: 'Record payment for order 5' });
     expect(payButton).toBeTruthy();
@@ -99,8 +150,181 @@ describe('Orders board', () => {
     expect(await screen.findByText('Cash')).toBeTruthy();
     fireEvent.click(screen.getByText('Cash'));
 
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/orders/e/payment', { paymentMethod: 'cash' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/orders/e/payment', expect.objectContaining({ paymentMethod: 'cash', paymentRequestId: expect.any(String) })));
     expect(onOrderUpdated).toHaveBeenCalledWith({ ...ORDERS[4], paymentStatus: 'paid', paymentMethod: 'cash' });
+  });
+
+  it('can mark an order complete while recording its payment', async () => {
+    setWide(false);
+    const paid = { ...ORDERS[0]!, paymentStatus: 'paid' as const, paymentMethod: 'cash' as const };
+    const completed = { ...paid, status: 'completed' as const };
+    const onOrderUpdated = vi.fn();
+    vi.mocked(api.post).mockResolvedValue({ data: paid });
+    vi.mocked(api.request).mockResolvedValue({ data: completed });
+
+    render(<MemoryRouter><BoardColumns orders={ORDERS} onOrderUpdated={onOrderUpdated} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(await screen.findByLabelText('Mark order as complete'));
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/orders/a/payment', expect.objectContaining({ paymentMethod: 'cash', paymentRequestId: expect.any(String) })));
+    await waitFor(() => expect(api.request).toHaveBeenCalledWith({
+      method: 'patch',
+      url: '/orders/a',
+      data: { status: 'completed' },
+    }));
+    expect(onOrderUpdated).toHaveBeenCalledWith(completed);
+  });
+
+  it('records payment without completing the order unless the checkbox is selected', async () => {
+    setWide(false);
+    const paid = { ...ORDERS[0]!, paymentStatus: 'paid' as const, paymentMethod: 'cash' as const };
+    const onOrderUpdated = vi.fn();
+    vi.mocked(api.post).mockResolvedValue({ data: paid });
+
+    render(<MemoryRouter><BoardColumns orders={ORDERS} onOrderUpdated={onOrderUpdated} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    expect(screen.getByLabelText('Mark order as complete')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/orders/a/payment', expect.objectContaining({ paymentMethod: 'cash', paymentRequestId: expect.any(String) })));
+    expect(api.request).not.toHaveBeenCalled();
+    expect(onOrderUpdated).toHaveBeenCalledWith(paid);
+  });
+
+  it('does not send a completion request when recording payment fails', async () => {
+    setWide(false);
+    vi.mocked(api.post).mockRejectedValue(new Error('Payment request failed'));
+
+    render(<MemoryRouter><BoardColumns orders={ORDERS} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(await screen.findByLabelText('Mark order as complete'));
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
+    expect(api.request).not.toHaveBeenCalled();
+    expect(useOutboxStore.getState().items).toHaveLength(0);
+  });
+
+  it('does not queue a forbidden completion after payment; it keeps the paid order result', async () => {
+    setWide(false);
+    const paid = { ...ORDERS[0]!, paymentStatus: 'paid' as const, paymentMethod: 'cash' as const };
+    const forbidden = Object.assign(new Error('Forbidden'), {
+      isAxiosError: true,
+      response: { status: 403, data: { message: 'You cannot update orders' } },
+    });
+    const onOrderUpdated = vi.fn();
+    vi.mocked(api.post).mockResolvedValue({ data: paid });
+    vi.mocked(api.request).mockRejectedValue(forbidden);
+
+    render(<MemoryRouter><BoardColumns orders={ORDERS} onOrderUpdated={onOrderUpdated} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(await screen.findByLabelText('Mark order as complete'));
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+
+    await waitFor(() => expect(api.request).toHaveBeenCalledOnce());
+    expect(useOutboxStore.getState().items).toHaveLength(0);
+    expect(onOrderUpdated).toHaveBeenCalledWith(paid);
+  });
+
+  it('queues completion without a network retry if connectivity drops after payment succeeds', async () => {
+    setWide(false);
+    const paid = { ...ORDERS[0]!, paymentStatus: 'paid' as const, paymentMethod: 'cash' as const };
+    const onOrderUpdated = vi.fn();
+    vi.mocked(api.post).mockImplementation(async () => {
+      useOutboxStore.setState({ online: false });
+      return { data: paid };
+    });
+
+    render(<MemoryRouter><BoardColumns orders={ORDERS} onOrderUpdated={onOrderUpdated} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(await screen.findByLabelText('Mark order as complete'));
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+
+    await waitFor(() => expect(useOutboxStore.getState().items).toHaveLength(1));
+    expect(api.request).not.toHaveBeenCalled();
+    expect(useOutboxStore.getState().items[0]).toMatchObject({
+      method: 'patch',
+      url: '/orders/a',
+      body: { status: 'completed' },
+    });
+    expect(onOrderUpdated).toHaveBeenCalledWith(paid);
+  });
+
+  it('queues a transient server failure when completion follows a successful payment', async () => {
+    setWide(false);
+    const paid = { ...ORDERS[0]!, paymentStatus: 'paid' as const, paymentMethod: 'cash' as const };
+    const temporaryFailure = { response: { status: 503, data: { message: 'Temporarily unavailable' } } };
+    vi.mocked(api.post).mockResolvedValue({ data: paid });
+    vi.mocked(api.request).mockRejectedValue(temporaryFailure);
+
+    render(<MemoryRouter><BoardColumns orders={ORDERS} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(await screen.findByLabelText('Mark order as complete'));
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+
+    await waitFor(() => expect(api.request).toHaveBeenCalledTimes(2));
+    expect(useOutboxStore.getState().items).toHaveLength(1);
+    expect(useOutboxStore.getState().items[0]).toMatchObject({
+      method: 'patch',
+      url: '/orders/a',
+      body: { status: 'completed' },
+    });
+    expect(useOutboxStore.getState().items[0]?.syncIssue).toBeUndefined();
+  });
+
+  it('prevents a second payment submission while the first request is pending', async () => {
+    setWide(false);
+    const paid = { ...ORDERS[0]!, paymentStatus: 'paid' as const, paymentMethod: 'cash' as const };
+    let resolvePayment!: (value: Awaited<ReturnType<typeof api.post>>) => void;
+    vi.mocked(api.post).mockImplementation(() => new Promise((resolve) => { resolvePayment = resolve; }));
+    vi.mocked(api.request).mockResolvedValue({ data: { ...paid, status: 'completed' } });
+
+    render(<MemoryRouter><BoardColumns orders={ORDERS} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(await screen.findByLabelText('Mark order as complete'));
+    const cash = screen.getByRole('button', { name: /^Cash/ });
+    fireEvent.click(cash);
+
+    expect((cash as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(cash);
+    expect(api.post).toHaveBeenCalledOnce();
+
+    resolvePayment({ data: paid } as Awaited<ReturnType<typeof api.post>>);
+    await waitFor(() => expect(api.request).toHaveBeenCalledOnce());
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it('keeps Pay available on an unsynced offline order and queues payment before completion', async () => {
+    setWide(false);
+    useOutboxStore.setState({ online: false, items: [], savedIds: {} });
+    const pending = { ...ORDERS[0]!, pendingSync: true };
+    render(<MemoryRouter><BoardColumns orders={[pending]} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(screen.getByLabelText('Mark order as complete'));
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+    await waitFor(() => expect(useOutboxStore.getState().items).toHaveLength(2));
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.request).not.toHaveBeenCalled();
+    expect(useOutboxStore.getState().items[0]).toMatchObject({
+      url: '/orders/a/payment', method: 'post', body: { paymentMethod: 'cash' },
+      preview: { paymentStatus: 'paid', paymentMethod: 'cash' },
+    });
+    expect(useOutboxStore.getState().items[1]).toMatchObject({ url: '/orders/a', method: 'patch', body: { status: 'completed' } });
+    expect(useOutboxStore.getState().items[0]?.id).not.toBe(useOutboxStore.getState().items[1]?.id);
+  });
+
+  it('retains the same payment id if the server response is lost', async () => {
+    setWide(false);
+    vi.mocked(api.post).mockRejectedValue({ isAxiosError: true, code: 'ERR_NETWORK' });
+    render(<MemoryRouter><BoardColumns orders={ORDERS} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment for order 1' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Cash/ }));
+    await waitFor(() => expect(useOutboxStore.getState().items).toHaveLength(1));
+    const body = vi.mocked(api.post).mock.calls[0]?.[1];
+    expect(body).toMatchObject({ paymentRequestId: expect.any(String), paymentMethod: 'cash' });
+    expect(useOutboxStore.getState().items[0]?.body).toEqual(body);
+    expect(useOutboxStore.getState().online).toBe(false);
   });
 
   it('does not show pay button for completed orders that are already paid', () => {
