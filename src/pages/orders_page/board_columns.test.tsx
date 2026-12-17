@@ -50,6 +50,13 @@ describe('Orders board', () => {
     expect(screen.queryByRole('group', { name: 'Order status' })).toBeNull();
   });
 
+  it('identifies an online order awaiting confirmation', () => {
+    setWide(false);
+    render(<MemoryRouter><BoardColumns orders={[{ ...order('web', 7, 'pending'), takenBy: 'Online order' }]} /></MemoryRouter>);
+    expect(screen.getByText('Online order')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Accept order 7' })).toBeTruthy();
+  });
+
   it("puts a guest's order from the table at the top of New, to accept or turn down", () => {
     setWide(false);
     render(<MemoryRouter><BoardColumns orders={[...ORDERS, order('g', 6, 'pending')]} /></MemoryRouter>);
