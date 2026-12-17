@@ -29,6 +29,7 @@ export default function ActivityRow({ entry }: ActivityRowProps) {
           </>
         )}
       </p>
+      {entry.action === 'order.removed' && typeof entry.changes?.after?.reason === 'string' && <p className="mt-1 text-sm text-muted">{entry.changes.after.reason}</p>}
       <p className="text-xs text-muted">
         <time dateTime={entry.at}>{formatAgo(entry.at)} · {formatTime(entry.at)}</time>
         {entry.actor.via === 'pos' && ' · on a POS terminal'}

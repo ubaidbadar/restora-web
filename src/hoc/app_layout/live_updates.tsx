@@ -16,6 +16,7 @@ import ownOrders from '../../utils/own_orders';
 import playChime from '../../utils/play_chime';
 import toast from '../../utils/toast';
 import upsertById from '../../utils/upsert_by_id';
+import reconcileRemovedOrders from '../../utils/reconcile_removed_orders';
 
 interface GuestCall {
   _id: string;
@@ -53,6 +54,7 @@ export default function LiveUpdates() {
     const handleOrder = (event: MessageEvent<string>) => {
       const order = JSON.parse(event.data) as Order;
       // Only today's orders belong on the board; a change to an older one (e.g. paid from a customer's page) does not.
+      if (order.removedAt) { reconcileRemovedOrders([order._id], ordersKey); return; }
       if (order.dayKey !== dayKey()) return;
       const before = (getCache.get(ordersKey) as Order[] | undefined)?.find((item) => item._id === order._id);
       getCache.update<Order[]>(ordersKey, (list) => (list ? upsertById(list, order) : list));
@@ -98,7 +100,11 @@ export default function LiveUpdates() {
       const latest = board?.every((order) => order.dayKey === dayKey()) ? board.reduce((max, order) => (order.updatedAt && order.updatedAt > max ? order.updatedAt : max), '') : '';
       if (latest) {
         const since = new Date(Date.parse(latest) - 10_000).toISOString();
-        api.get<Order[]>('/orders', { params: { since } }).then((res) => getCache.update<Order[]>(ordersKey, (list) => res.data.reduce(upsertById, list ?? [])), () => {});
+        api.get<Order[]>('/orders', { params: { since, includeRemoved: 'true' } }).then((res) => {
+          const removed = res.data.filter(order => order.removedAt).map(order => order._id);
+          if (removed.length) reconcileRemovedOrders(removed, ordersKey);
+          getCache.update<Order[]>(ordersKey, list => res.data.filter(order => !order.removedAt).reduce(upsertById, list ?? []));
+        }, () => {});
       } else {
         api.get('/orders').then((res) => getCache.set(ordersKey, res.data), () => {});
       }
