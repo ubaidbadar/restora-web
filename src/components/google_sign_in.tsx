@@ -39,7 +39,10 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
   const error = params.get('error');
   const adding = params.get('add') === '1';
   const googleEnabled = data?.web?.includes('google');
-  const clientId = googleEnabled ? data?.googleClientId : undefined;
+  // The production OAuth client ID is public. Prefer the server's current configuration;
+  // the build-time value keeps One Tap available while an older API is deployed.
+  const productionClientId = window.location.origin === 'https://app.restora.live' ? import.meta.env.VITE_GOOGLE_CLIENT_ID : undefined;
+  const clientId = googleEnabled ? data?.googleClientId ?? productionClientId : undefined;
   const signing = useRef(false);
   const stopPrompt = useRef<(() => void) | undefined>(undefined);
 
