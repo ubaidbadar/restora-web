@@ -11,6 +11,7 @@ import toast from './utils/toast';
 import './index.css';
 import type Me from '@shared/me';
 import api from './config/api';
+import signInProviders from './config/sign_in_providers';
 import getCache from './store/get_cache';
 import useOutboxStore from './store/outbox_store';
 import type OutboxState from './types/outbox_state';
@@ -77,6 +78,12 @@ launchQueue?.setConsumer(({ targetURL }) => {
     // Ignore malformed or external launch targets.
   }
 });
+
+// Public sign-in configuration can load while the session and offline cache restore.
+// The sign-in component consumes this exact request; authenticated POS pages do not prefetch it.
+if (/^\/(login|signup|desktop-login)\/?$/i.test(window.location.pathname)) {
+  void signInProviders.load().catch(() => {});
+}
 
 // Start: what this device saved last time (the answers screens showed, the outbox), then who is signed in. Without
 // internet the last `/me` saved here keeps the person signed in, so the orders screen works offline.

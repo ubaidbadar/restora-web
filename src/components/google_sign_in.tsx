@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import authApi from '../config/auth_api';
-import useGet from '../hooks/useGet';
+import signInProviders from '../config/sign_in_providers';
 import GoogleIcon from '../icons/google_icon';
 import Button from '../ui/button';
 import getAxiosMessage from '../utils/get_axios_message';
@@ -35,7 +35,7 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
   const [busy, setBusy] = useState(false);
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { data } = useGet<{ web: string[]; googleClientId?: string }>('/public/sign-in-providers');
+  const [data, setData] = useState(signInProviders.cached);
   const error = params.get('error');
   const adding = params.get('add') === '1';
   const googleEnabled = data?.web?.includes('google');
@@ -43,8 +43,22 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
   // the build-time value keeps One Tap available while an older API is deployed.
   const productionClientId = window.location.origin === 'https://app.restora.live' ? import.meta.env.VITE_GOOGLE_CLIENT_ID : undefined;
   const clientId = googleEnabled ? data?.googleClientId ?? productionClientId : undefined;
+  const warmGoogle = !data && Boolean(productionClientId);
+  const loadGoogle = Boolean(clientId) || warmGoogle;
+  const dismissed = useRef(false);
   const signing = useRef(false);
   const stopPrompt = useRef<(() => void) | undefined>(undefined);
+
+  useEffect(() => {
+    if (data) return;
+    let active = true;
+    signInProviders.load().then((providers) => {
+      if (active) setData(providers);
+    }).catch((err) => {
+      if (active && navigator.onLine) toast.error(getAxiosMessage(err));
+    });
+    return () => { active = false; };
+  }, [data]);
 
   const completeOneTap = useEffectEvent(async (credential: string, nonce: string) => {
     if (signing.current) return;
@@ -68,7 +82,7 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
 
   useEffect(() => {
     // Account addition must always let the user choose a different account explicitly.
-    if (!clientId || adding || error || !window.isSecureContext) return;
+    if (!loadGoogle || adding || error || !window.isSecureContext || dismissed.current) return;
     const browser = window as GoogleWindow;
     let active = true;
     let identity: GoogleIdentity | undefined;
@@ -77,9 +91,13 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
       active = false;
       identity?.cancel();
     };
-    stopPrompt.current = stop;
+    const dismiss = () => {
+      dismissed.current = true;
+      stop();
+    };
+    stopPrompt.current = dismiss;
     const initialize = () => {
-      if (!active || signing.current) return;
+      if (!active || !clientId || signing.current || dismissed.current) return;
       identity = browser.google?.accounts?.id;
       if (!identity) return;
       try {
@@ -99,8 +117,8 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
         // A browser may disallow One Tap. Keep the normal sign-in options.
       }
     };
-    // Load Google's official script only on eligible sign-in screens. If it is blocked,
-    // the existing button and form work exactly as before.
+    // Start downloading the official SDK while the public provider request is still pending.
+    // Never initialize or prompt until that request confirms Google is enabled.
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${scriptUrl}"]`);
     const script = existing ?? document.createElement('script');
     if (browser.google?.accounts?.id) initialize();
@@ -113,7 +131,7 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
       }
     }
     const onSubmit = (event: Event) => {
-      stop();
+      dismiss();
       if (signing.current) {
         event.preventDefault();
         event.stopPropagation();
@@ -126,7 +144,7 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
       document.removeEventListener('submit', onSubmit, true);
       stopPrompt.current = undefined;
     };
-  }, [clientId, adding, error]);
+  }, [clientId, loadGoogle, adding, error]);
 
   if (!googleEnabled) return null;
 
