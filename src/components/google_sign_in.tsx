@@ -39,6 +39,10 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
   const error = params.get('error');
   const adding = params.get('add') === '1';
   const googleEnabled = data?.web?.includes('google');
+  const unavailable = data !== undefined && !googleEnabled;
+  // Keep the initial layout stable. A provider explicitly disabled at mount stays hidden;
+  // a later disabled response leaves a disabled button in place instead of moving the form.
+  const [showGoogle] = useState(!unavailable);
   // The production OAuth client ID is public. Prefer the server's current configuration;
   // the build-time value keeps One Tap available while an older API is deployed.
   const productionClientId = window.location.origin === 'https://app.restora.live' ? import.meta.env.VITE_GOOGLE_CLIENT_ID : undefined;
@@ -55,7 +59,7 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
     signInProviders.load().then((providers) => {
       if (active) setData(providers);
     }).catch((err) => {
-      if (active && navigator.onLine) toast.error(getAxiosMessage(err));
+      if (active && navigator.onLine && !signing.current) toast.error(getAxiosMessage(err));
     });
     return () => { active = false; };
   }, [data]);
@@ -146,29 +150,35 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
     };
   }, [clientId, loadGoogle, adding, error]);
 
-  if (!googleEnabled) return null;
+  if (!showGoogle) return null;
 
-  const signIn = () => {
-    if (signing.current) return;
+  const signIn = async () => {
+    if (signing.current || unavailable) return;
     signing.current = true;
+    dismissed.current = true;
     stopPrompt.current?.();
     setBusy(true);
-    return authApi
-      .post('/sign-in/social', {
+    try {
+      // An early click shares the already-running provider discovery request.
+      const providers = data ?? await signInProviders.load();
+      if (!providers.web?.includes('google')) {
+        setData(providers);
+        throw new Error('Google sign-in is unavailable. Use your email and password.');
+      }
+      const res = await authApi.post('/sign-in/social', {
         provider: 'google',
         callbackURL: `${window.location.origin}${next}`,
         errorCallbackURL: `${window.location.origin}${window.location.pathname}?next=${encodeURIComponent(next)}${adding ? '&add=1' : ''}`,
-      })
-      .then((res) => {
-        const url = new URL(res.data.url);
-        if (url.origin !== 'https://accounts.google.com') throw new Error('Could not open Google sign-in.');
-        window.location.assign(url.href);
-      })
-      .catch((err) => toast.error(getAxiosMessage(err)))
-      .finally(() => {
-        signing.current = false;
-        setBusy(false);
       });
+      const url = new URL(res.data.url);
+      if (url.origin !== 'https://accounts.google.com') throw new Error('Could not open Google sign-in.');
+      window.location.assign(url.href);
+    } catch (err) {
+      toast.error(getAxiosMessage(err));
+    } finally {
+      signing.current = false;
+      setBusy(false);
+    }
   };
 
   return (
@@ -178,9 +188,9 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
           {GOOGLE_ERRORS[error] ?? 'Google sign-in did not finish. Please try again.'}
         </p>
       )}
-      <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy} onClick={signIn}>
+      <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy || unavailable} onClick={signIn}>
         <GoogleIcon />
-        {busy ? 'Signing in…' : 'Continue with Google'}
+        {unavailable ? 'Google sign-in unavailable' : busy ? 'Signing in…' : 'Continue with Google'}
       </Button>
       {divider && <p className="flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or</p>}
     </div>

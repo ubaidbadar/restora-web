@@ -52,6 +52,48 @@ afterEach(() => {
 });
 
 describe('Google One Tap', () => {
+
+  it('renders the button and divider before provider discovery and preserves the same elements', async () => {
+    mocks.providers = undefined;
+    let resolveProviders!: (providers: { web: string[]; googleClientId?: string }) => void;
+    mocks.loadProviders.mockReturnValue(new Promise((resolve) => { resolveProviders = resolve; }));
+    renderSignIn();
+    const button = screen.getByRole('button', { name: 'Continue with Google' });
+    const divider = screen.getByText('or');
+    expect(button).not.toHaveProperty('disabled', true);
+    expect(mocks.prompt).not.toHaveBeenCalled();
+    await act(async () => resolveProviders({ web: ['google'], googleClientId: 'web-client.apps.googleusercontent.com' }));
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBe(button);
+    expect(screen.getByText('or')).toBe(divider);
+  });
+
+  it('shares pending provider discovery on an early manual click instead of offering a competing prompt', async () => {
+    mocks.providers = undefined;
+    let resolveProviders!: (providers: { web: string[]; googleClientId?: string }) => void;
+    mocks.loadProviders.mockReturnValue(new Promise((resolve) => { resolveProviders = resolve; }));
+    mocks.post.mockRejectedValue(new Error('Try again'));
+    renderSignIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(mocks.post).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Signing in…' })).toHaveProperty('disabled', true);
+    await act(async () => resolveProviders({ web: ['google'], googleClientId: 'web-client.apps.googleusercontent.com' }));
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+    expect(mocks.prompt).not.toHaveBeenCalled();
+  });
+
+  it('keeps the initial layout without offering sign-in if Google is disabled later', async () => {
+    mocks.providers = undefined;
+    let resolveProviders!: (providers: { web: string[] }) => void;
+    mocks.loadProviders.mockReturnValue(new Promise((resolve) => { resolveProviders = resolve; }));
+    renderSignIn();
+    const button = screen.getByRole('button', { name: 'Continue with Google' });
+    await act(async () => resolveProviders({ web: [] }));
+    expect(screen.getByRole('button', { name: 'Google sign-in unavailable' })).toBe(button);
+    expect(button).toHaveProperty('disabled', true);
+    expect(mocks.prompt).not.toHaveBeenCalled();
+  });
+
+
   it('offers the browser account suggestion without automatic sign-in', () => {
     renderSignIn();
     expect(mocks.initialize).toHaveBeenLastCalledWith(expect.objectContaining({
