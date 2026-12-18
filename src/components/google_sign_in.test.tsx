@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-environment-options {"url": "https://app.restora.live/login"}
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -46,6 +47,7 @@ afterEach(() => {
   cleanup();
   document.querySelector('script[src="https://accounts.google.com/gsi/client"]')?.remove();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe('Google One Tap', () => {
@@ -122,6 +124,23 @@ describe('Google One Tap', () => {
     renderSignIn();
     expect(mocks.prompt).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+  });
+
+  it('supports the configured production client ID while an older server is live', () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'production-web-client.apps.googleusercontent.com');
+    mocks.providers = { web: ['google'] };
+    renderSignIn();
+    expect(mocks.initialize).toHaveBeenLastCalledWith(expect.objectContaining({
+      client_id: 'production-web-client.apps.googleusercontent.com',
+    }));
+  });
+
+  it('does not use the production fallback if the server disables Google', () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'production-web-client.apps.googleusercontent.com');
+    mocks.providers = { web: [] };
+    renderSignIn();
+    expect(mocks.prompt).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull();
   });
 
   it('loads the script only once with StrictMode and cancels on unmount', () => {
