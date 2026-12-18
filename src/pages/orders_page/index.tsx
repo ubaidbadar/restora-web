@@ -1,4 +1,7 @@
 import { useSearchParams } from 'react-router';
+import { Trash2 } from 'lucide-react';
+import Button from '../../ui/button';
+import RemoveOrdersModal from './remove_orders_modal';
 import Can from '../../components/can';
 import PageHeader from '../../components/page_header';
 import ORDER_TYPE_LABELS from '../../constants/order_type_labels';
@@ -26,6 +29,9 @@ export default function OrdersPage() {
   return (
     <>
       <PageHeader title="Orders" subtitle={subtitle}>
+        <Can permission="orders:delete">
+          <RemoveOrdersModal params={{ from, to, q: params.get('q') || undefined, status: params.get('status') === 'all' ? undefined : params.get('status') || undefined, type: !type || params.get('type') === 'all' ? undefined : type }} component={({ open }) => <Button variant="secondary" icon={Trash2} onClick={open}>Remove orders</Button>} />
+        </Can>
         <OrdersFilter />
         <Can permission="orders:create">
           <AddLink to="/orders/new">New order</AddLink>

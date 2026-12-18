@@ -4,6 +4,7 @@ const ACTION_LABELS: Record<string, string> = {
   'order.updated': 'updated order',
   'order.edited': 'edited order',
   'order.cancelled': 'cancelled order',
+  'order.removed': 'permanently removed order',
   'order.payment_recorded': 'recorded payment for order',
   'order.status_updated': 'changed the status of order',
   'reservation.created': 'added a booking for',

@@ -64,10 +64,16 @@ export default function useGet<T = unknown>(url: string, { active, ...initialOpt
             }
 
             promise
-                .then(data => current && setState(s => ({ ...s, loading: false, data: data as T })))
+                .then(data => current && setState(s => ({ ...s, loading: false, data: (getCache.get(key) ?? data) as T })))
                 .catch(err => current && setState(s => ({ ...s, loading: false, error: getAxiosMessage(err) })));
 
-            unsubscribe = getCache.subscribe(changed => changed === key && current && setState(s => ({ ...s, data: getCache.get(key) as T })));
+            unsubscribe = getCache.subscribe((changed, invalidated) => {
+                if (changed !== key || !current) return;
+                if (invalidated) {
+                    setState(s => ({ ...s, data: undefined, loading: true }));
+                    void Promise.resolve(pending.get(key)).catch(() => {}).then(() => current && get());
+                } else setState(s => ({ ...s, data: getCache.get(key) as T }));
+            });
         }, request.delay);
 
         return () => {
@@ -75,7 +81,7 @@ export default function useGet<T = unknown>(url: string, { active, ...initialOpt
             clearTimeout(timer);
             unsubscribe();
         };
-    }, [url, request]);
+    }, [url, request, get]);
 
     // Changes the cached answer; every screen showing it (this one too) updates, and the next visit shows the change.
     const update = useCallback((updater: (currentData: T | undefined) => T | undefined) => {

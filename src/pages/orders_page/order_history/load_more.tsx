@@ -24,7 +24,7 @@ export default function LoadMore({ params, next, onLoaded }: LoadMoreProps) {
       .finally(() => setLoading(false));
   };
   return (
-    <Button variant="outline" onClick={load} disabled={loading} className="mx-auto mt-2">
+    <Button type="button" variant="outline" onClick={load} disabled={loading} className="mx-auto mt-2">
       {loading ? 'Loading…' : 'Load more orders'}
     </Button>
   );
