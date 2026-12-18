@@ -8,14 +8,15 @@ import GoogleSignIn from './google_sign_in';
 import useAuthStore from '../store/auth_store';
 
 const mocks = vi.hoisted(() => ({
-  providers: { web: ['google'], googleClientId: 'web-client.apps.googleusercontent.com' } as { web: string[]; googleClientId?: string },
+  providers: { web: ['google'], googleClientId: 'web-client.apps.googleusercontent.com' } as { web: string[]; googleClientId?: string } | undefined,
+  loadProviders: vi.fn(),
   post: vi.fn(),
   prompt: vi.fn(),
   cancel: vi.fn(),
   initialize: vi.fn<(options: { callback: (response: { credential: string }) => void; nonce: string; client_id: string; auto_select: boolean; use_fedcm_for_prompt: boolean }) => void>(),
   error: vi.fn(),
 }));
-vi.mock('../hooks/useGet', () => ({ default: () => ({ data: mocks.providers }) }));
+vi.mock('../config/sign_in_providers', () => ({ default: { cached: () => mocks.providers, load: mocks.loadProviders } }));
 vi.mock('../config/auth_api', () => ({ default: { post: mocks.post } }));
 vi.mock('../utils/toast', () => ({ default: { error: mocks.error } }));
 
@@ -54,7 +55,7 @@ describe('Google One Tap', () => {
   it('offers the browser account suggestion without automatic sign-in', () => {
     renderSignIn();
     expect(mocks.initialize).toHaveBeenLastCalledWith(expect.objectContaining({
-      client_id: mocks.providers.googleClientId,
+      client_id: mocks.providers?.googleClientId,
       auto_select: false,
       use_fedcm_for_prompt: true,
       nonce: expect.any(String),
@@ -141,6 +142,37 @@ describe('Google One Tap', () => {
     renderSignIn();
     expect(mocks.prompt).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull();
+  });
+
+  it('downloads Google in parallel while provider discovery is pending and prompts only after confirmation', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'production-web-client.apps.googleusercontent.com');
+    vi.stubGlobal('google', undefined);
+    mocks.providers = undefined;
+    let resolveProviders!: (providers: { web: string[] }) => void;
+    mocks.loadProviders.mockReturnValue(new Promise((resolve) => { resolveProviders = resolve; }));
+    renderSignIn();
+    const script = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+    expect(script).not.toBeNull();
+    expect(mocks.prompt).not.toHaveBeenCalled();
+
+    vi.stubGlobal('google', { accounts: { id: { initialize: mocks.initialize, prompt: mocks.prompt, cancel: mocks.cancel } } });
+    fireEvent.load(script!);
+    expect(mocks.prompt).not.toHaveBeenCalled();
+    await act(async () => resolveProviders({ web: ['google'] }));
+    expect(mocks.prompt).toHaveBeenCalledTimes(1);
+    expect(mocks.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ client_id: 'production-web-client.apps.googleusercontent.com' }));
+    expect(document.querySelectorAll('script[src="https://accounts.google.com/gsi/client"]')).toHaveLength(1);
+  });
+
+  it('does not show a late Google prompt after email submission during provider discovery', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'production-web-client.apps.googleusercontent.com');
+    mocks.providers = undefined;
+    let resolveProviders!: (providers: { web: string[] }) => void;
+    mocks.loadProviders.mockReturnValue(new Promise((resolve) => { resolveProviders = resolve; }));
+    renderSignIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Email sign in' }));
+    await act(async () => resolveProviders({ web: ['google'] }));
+    expect(mocks.prompt).not.toHaveBeenCalled();
   });
 
   it('loads the script only once with StrictMode and cancels on unmount', () => {

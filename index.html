@@ -7,6 +7,30 @@
     <meta name="description" content="Orders, customers, khata and WhatsApp campaigns for your restaurant." />
     <title>Restora</title>
 
+    <!-- Start the Google SDK download while Restora boots, only on eligible sign-in URLs.
+         The app initializes it after the server confirms Google is enabled. -->
+    <script>
+      if (location.origin === 'https://app.restora.live' && /^\/(login|signup|desktop-login)\/?$/i.test(location.pathname)) {
+        var apiConnection = document.createElement('link');
+        apiConnection.rel = 'preconnect';
+        apiConnection.href = 'https://restora.live';
+        apiConnection.crossOrigin = 'use-credentials';
+        document.head.append(apiConnection);
+        var signInParams = new URLSearchParams(location.search);
+        if (signInParams.get('add') !== '1' && !signInParams.has('error')) {
+          var googleConnection = document.createElement('link');
+          googleConnection.rel = 'preconnect';
+          googleConnection.href = 'https://accounts.google.com';
+          document.head.append(googleConnection);
+          var googlePreload = document.createElement('link');
+          googlePreload.rel = 'preload';
+          googlePreload.as = 'script';
+          googlePreload.href = 'https://accounts.google.com/gsi/client';
+          document.head.append(googlePreload);
+        }
+      }
+    </script>
+
     <!-- Icons: made by brand/build.mjs. The web app manifest is added by vite-plugin-pwa (vite.config.ts). -->
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
