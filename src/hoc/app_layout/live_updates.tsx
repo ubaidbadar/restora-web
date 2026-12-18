@@ -57,6 +57,7 @@ export default function LiveUpdates() {
       if (order.removedAt) { reconcileRemovedOrders([order._id], ordersKey); return; }
       if (order.dayKey !== dayKey()) return;
       const before = (getCache.get(ordersKey) as Order[] | undefined)?.find((item) => item._id === order._id);
+      if (before?.updatedAt && order.updatedAt && before.updatedAt > order.updatedAt) return;
       getCache.update<Order[]>(ordersKey, (list) => (list ? upsertById(list, order) : list));
       if (order.tableId) {
         const row = { _id: order._id, dailyToken: Number(order.dailyToken), total: order.total, status: order.status, paymentStatus: order.paymentStatus, createdAt: order.createdAt };
@@ -70,7 +71,7 @@ export default function LiveUpdates() {
         return;
       }
       // A shared POS terminal stays quiet, and so does the device that took the order.
-      if (useAuthStore.getState().me?.mode === 'pos' || (order.clientId && ownOrders.has(order.clientId))) return;
+      if (before || useAuthStore.getState().me?.mode === 'pos' || (order.clientId && ownOrders.has(order.clientId))) return;
       useOrderAlertStore.getState().add(order._id);
       flashTitle();
       const where = order.tableName ? `Table ${order.tableName}` : ORDER_TYPE_LABELS[order.type];
@@ -95,21 +96,31 @@ export default function LiveUpdates() {
     // Loads again what came in while the stream was closed (and the board, if it could not load without internet). Once
     // today's board is here, only the orders changed since its latest change (10 s before, for writes saved late). On a
     // reopening the guests' calls come again with `/me`.
+    let active = true;
+    let reading = false;
     const reload = (reopened: boolean) => {
+      if (!active || reading || !navigator.onLine) return;
+      reading = true;
       const board = getCache.get(ordersKey) as Order[] | undefined;
       const latest = board?.every((order) => order.dayKey === dayKey()) ? board.reduce((max, order) => (order.updatedAt && order.updatedAt > max ? order.updatedAt : max), '') : '';
       if (latest) {
         const since = new Date(Date.parse(latest) - 10_000).toISOString();
         api.get<Order[]>('/orders', { params: { since, includeRemoved: 'true' } }).then((res) => {
+          if (!active) return;
           const removed = res.data.filter(order => order.removedAt).map(order => order._id);
           if (removed.length) reconcileRemovedOrders(removed, ordersKey);
-          getCache.update<Order[]>(ordersKey, list => res.data.filter(order => !order.removedAt).reduce(upsertById, list ?? []));
-        }, () => {});
+          getCache.update<Order[]>(ordersKey, list => res.data.filter(order => !order.removedAt).reduce((current, order) => {
+            const existing = current.find(item => item._id === order._id);
+            return existing?.updatedAt && order.updatedAt && existing.updatedAt > order.updatedAt ? current : upsertById(current, order);
+          }, list ?? []));
+        }, () => {}).finally(() => { reading = false; });
       } else {
-        api.get('/orders').then((res) => getCache.set(ordersKey, res.data), () => {});
+        api.get('/orders').then((res) => { if (active) getCache.set(ordersKey, res.data); }, () => {}).finally(() => { reading = false; });
       }
-      if (getCache.get(floorKey)) api.get('/tables/floor').then((res) => getCache.set(floorKey, res.data), () => {});
-      if (reopened) api.get<Me>('/me').then((res) => useAuthStore.getState().setWorkplace({ calls: res.data.workplace?.calls }), () => {});
+      if (getCache.get(floorKey)) api.get('/tables/floor').then((res) => { if (active) getCache.set(floorKey, res.data); }, () => {});
+      if (reopened) api.get<Me>('/me').then(({ data }) => {
+        if (active && data.workplace && getCache.keyOf('/orders') === ordersKey) useAuthStore.getState().setWorkplace({ calls: data.workplace.calls, settings: data.workplace.settings, permissions: data.workplace.permissions });
+      }, () => {});
     };
 
     // The browser reopens the stream by itself when the server ends it (every few minutes), but gives up for good when
@@ -195,16 +206,20 @@ export default function LiveUpdates() {
     };
     const inboxTimer = window.setInterval(() => void syncInbox(), 15_000);
     const onlineInbox = () => { reconnect(); void syncInbox(); };
-    const focusInbox = () => void syncInbox();
-    const visibilityInbox = () => void syncInbox();
+    const focusInbox = () => { reconnect(); reload(false); void syncInbox(); };
+    const visibilityInbox = () => { if (document.visibilityState === 'visible') { reconnect(); reload(false); } void syncInbox(); };
     const offlineInbox = () => useOrderAlertStore.getState().setWhatsAppInbox({ status: 'offline' });
     void syncInbox();
     connect();
+    // Reconcile missed events even if a proxy leaves an apparently open stream.
+    const recovery = window.setInterval(() => { if (document.visibilityState === 'visible') reload(false); }, 15_000);
     window.addEventListener('online', onlineInbox);
     window.addEventListener('offline', offlineInbox);
     window.addEventListener('focus', focusInbox);
     document.addEventListener('visibilitychange', visibilityInbox);
     return () => {
+      active = false;
+      window.clearInterval(recovery);
       window.clearTimeout(retry);
       window.clearInterval(inboxTimer);
       window.removeEventListener('online', onlineInbox);

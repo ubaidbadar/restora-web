@@ -16,6 +16,7 @@ afterEach(cleanup);
 
 function renderOrders(allowed: boolean) {
   const me = sampleMe();
+  if (me.workplace) me.workplace.settings.orderActions = { removeOrders: true };
   if (!allowed && me.workplace) {
     me.workplace.permissions = me.workplace.permissions.filter(permission => permission !== 'orders:delete');
   }
@@ -33,6 +34,12 @@ it('uses an accessible, icon-only danger action and opens the removal panel', ()
   expect(action.getAttribute('title')).toBe('Remove orders');
   fireEvent.click(action);
   expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
+it('does not show removal by default', () => {
+  useAuthStore.getState().setMe(sampleMe());
+  render(<MemoryRouter><OrdersPage /></MemoryRouter>);
+  expect(screen.queryByRole('button', { name: 'Remove orders' })).toBeNull();
 });
 
 it('does not show the removal action without the permission', () => {

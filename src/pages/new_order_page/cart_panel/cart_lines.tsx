@@ -1,6 +1,7 @@
 import { useWatch } from 'react-hook-form';
 import type FormComponentProps from '../../../types/form_component_props';
 import useCan from '../../../hooks/useCan';
+import useRestaurantSettings from '../../../hooks/useRestaurantSettings';
 import type CartItem from '../../../types/cart_item';
 import fieldError from '../../../utils/field_error';
 import setQty from '../../../utils/set_qty';
@@ -14,7 +15,8 @@ interface CartLinesProps extends FormComponentProps {
 /** The lines in the cart. Reads `items` from the form and writes quantity and per-order price changes back. */
 export default function CartLines({ control, setValue, errors, centerEmpty = false, className }: CartLinesProps) {
   const items: CartItem[] = useWatch({ control, name: 'items' }) ?? [];
-  const canChangePrice = useCan('orders:discount');
+  const canDiscount = useCan('orders:discount');
+  const canChangePrice = useRestaurantSettings().orderActions?.customPrices === true && canDiscount;
   const error = fieldError(errors, 'items');
 
   if (items.length === 0) {

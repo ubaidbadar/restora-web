@@ -102,7 +102,9 @@ beforeEach(() => {
   mocked.post.mockReset();
   mocked.put.mockReset();
   answers['/tables'] = [];
-  useAuthStore.getState().setMe(sampleMe());
+  const me = sampleMe();
+  me.workplace!.settings.orderActions = { customPrices: true };
+  useAuthStore.getState().setMe(me);
   useOutboxStore.setState({ items: [], savedIds: {}, online: true });
   getCache.clear?.();
   window.scrollTo = vi.fn() as never;
@@ -215,8 +217,17 @@ describe('New order (desktop)', () => {
     expect(screen.queryByRole('list', { name: 'Items in this order' })).toBeNull();
   });
 
+  it('keeps prices read-only when custom prices are not enabled, even with discount permission', async () => {
+    useAuthStore.getState().setMe(sampleMe());
+    renderPage();
+    await screen.findByText('Chicken Karahi');
+    fireEvent.click(dishTile('Chicken Karahi'));
+    expect(screen.queryByRole('spinbutton', { name: 'Unit price for Chicken Karahi' })).toBeNull();
+  });
+
   it('keeps unit prices read-only for staff without discount permission', async () => {
     const me = sampleMe();
+    me.workplace!.settings.orderActions = { customPrices: true };
     me.workplace!.permissions = me.workplace!.permissions.filter((permission) => permission !== 'orders:discount');
     useAuthStore.getState().setMe(me);
     renderPage();

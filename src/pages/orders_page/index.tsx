@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import IconButton from '../../ui/icon_button';
 import RemoveOrdersModal from './remove_orders_modal';
 import Can from '../../components/can';
+import useRestaurantSettings from '../../hooks/useRestaurantSettings';
 import PageHeader from '../../components/page_header';
 import ORDER_TYPE_LABELS from '../../constants/order_type_labels';
 import type OrderType from '../../types/order_type';
@@ -21,6 +22,7 @@ import { AddLink } from '../../components/add_button';
 export default function OrdersPage() {
   const [params] = useSearchParams();
   const today = dayKey();
+  const removalEnabled = useRestaurantSettings().orderActions?.removeOrders === true;
   const from = params.get('from') || today;
   const to = params.get('to') || today;
   const type = params.get('type') as OrderType | null;
@@ -29,9 +31,9 @@ export default function OrdersPage() {
   return (
     <>
       <PageHeader title="Orders" subtitle={subtitle}>
-        <Can permission="orders:delete">
+        {removalEnabled && <Can permission="orders:delete">
           <RemoveOrdersModal params={{ from, to, q: params.get('q') || undefined, status: params.get('status') === 'all' ? undefined : params.get('status') || undefined, type: !type || params.get('type') === 'all' ? undefined : type }} component={({ open }) => <IconButton variant="danger" icon={Trash2} onClick={open} aria-label="Remove orders" title="Remove orders" />} />
-        </Can>
+        </Can>}
         <OrdersFilter />
         <Can permission="orders:create">
           <AddLink to="/orders/new">New order</AddLink>

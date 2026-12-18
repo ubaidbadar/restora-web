@@ -9,7 +9,7 @@ import RestaurantFields from './restaurant_fields';
 import SaveBar from './save_bar';
 
 const schemas = {
-  restaurant: settingsSchema.pick({ restaurantName: true, logo: true }),
+  restaurant: settingsSchema.pick({ restaurantName: true, logo: true, orderActions: true }),
   tax: settingsSchema.pick({ taxByPaymentMethod: true }),
 };
 export type SettingsFormSectionName = keyof typeof schemas;
@@ -22,7 +22,7 @@ interface SettingsFormProps {
 
 export default function SettingsForm({ settings, section, onSaved }: SettingsFormProps) {
   const defaultValues = section === 'restaurant'
-    ? { restaurantName: settings.restaurantName, logo: settings.logo }
+    ? { restaurantName: settings.restaurantName, logo: settings.logo, orderActions: { customPrices: settings.orderActions?.customPrices === true, removeOrders: settings.orderActions?.removeOrders === true } }
     : { taxByPaymentMethod: settings.taxByPaymentMethod };
 
   return (
@@ -37,6 +37,7 @@ export default function SettingsForm({ settings, section, onSaved }: SettingsFor
           changes = {
             ...(data.restaurantName !== settings.restaurantName && { restaurantName: data.restaurantName }),
             ...(data.logo !== settings.logo && { logo: data.logo ?? null }),
+            ...(data.orderActions?.customPrices !== (settings.orderActions?.customPrices === true) || data.orderActions?.removeOrders !== (settings.orderActions?.removeOrders === true) ? { orderActions: data.orderActions } : {}),
           };
           if (!Object.keys(changes).length) return onReset();
         }

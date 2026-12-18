@@ -9,7 +9,6 @@ import toast from '../utils/toast';
 import useAuthStore from '../store/auth_store';
 import type Me from '@shared/me';
 
-/** Why Google sent them back to sign in (`?error=` from the server), in words. */
 const GOOGLE_ERRORS: Record<string, string> = {
   account_not_linked: 'This email already has a Restora account that is not confirmed yet. Sign in with your password and confirm your email first, then Google works too.',
   unable_to_create_user: 'Google has not confirmed this email, so we could not make an account with it. Sign up with your email instead.',
@@ -20,8 +19,13 @@ interface GoogleIdentity {
     client_id: string;
     callback: (response: { credential?: string }) => void;
     auto_select: boolean;
-    use_fedcm_for_prompt: boolean;
+    use_fedcm_for_button: boolean;
+    ux_mode: 'popup';
     nonce: string;
+  }) => void;
+  renderButton: (parent: HTMLElement, options: {
+    type: 'standard'; size: 'large'; theme: 'outline'; text: 'continue_with'; width: number;
+    click_listener: () => void;
   }) => void;
   prompt: () => void;
   cancel: () => void;
@@ -30,48 +34,40 @@ interface GoogleIdentity {
 type GoogleWindow = Window & { google?: { accounts?: { id: GoogleIdentity } } };
 const scriptUrl = 'https://accounts.google.com/gsi/client';
 
-/** One Tap is optional; the regular Google redirect and email form remain available. */
+/** One Google Identity client for the native browser account chooser and optional One Tap. */
 export default function GoogleSignIn({ next, divider = true }: { next: string; divider?: boolean }) {
-  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'busy' | 'unavailable'>('loading');
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [data, setData] = useState(signInProviders.cached);
   const error = params.get('error');
   const adding = params.get('add') === '1';
   const googleEnabled = data?.web?.includes('google');
-  const unavailable = data !== undefined && !googleEnabled;
-  // Keep the initial layout stable. A provider explicitly disabled at mount stays hidden;
-  // a later disabled response leaves a disabled button in place instead of moving the form.
-  const [showGoogle] = useState(!unavailable);
-  // The production OAuth client ID is public. Prefer the server's current configuration;
-  // the build-time value keeps One Tap available while an older API is deployed.
+  const [showGoogle] = useState(data === undefined || Boolean(googleEnabled));
   const productionClientId = window.location.origin === 'https://app.restora.live' ? import.meta.env.VITE_GOOGLE_CLIENT_ID : undefined;
   const clientId = googleEnabled ? data?.googleClientId ?? productionClientId : undefined;
-  const warmGoogle = !data && Boolean(productionClientId);
-  const loadGoogle = Boolean(clientId) || warmGoogle;
+  const button = useRef<HTMLDivElement>(null);
   const dismissed = useRef(false);
   const signing = useRef(false);
-  const stopPrompt = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => {
     if (data) return;
     let active = true;
-    signInProviders.load().then((providers) => {
+    signInProviders.load().then(providers => {
       if (active) setData(providers);
-    }).catch((err) => {
-      if (active && navigator.onLine && !signing.current) toast.error(getAxiosMessage(err));
+    }).catch(() => {
+      if (active) setStatus('unavailable');
     });
     return () => { active = false; };
   }, [data]);
 
-  const completeOneTap = useEffectEvent(async (credential: string, nonce: string) => {
-    if (signing.current) return;
+  const complete = useEffectEvent(async (credential: string, nonce: string) => {
+    if (signing.current || dismissed.current) return;
     signing.current = true;
-    setBusy(true);
+    setStatus('busy');
     try {
       const { data } = await authApi.post<{ me: Me }>('/sign-in/social', {
-        provider: 'google',
-        idToken: { token: credential, nonce },
+        provider: 'google', idToken: { token: credential, nonce },
       });
       if (!data.me) throw new Error('Google sign-in did not finish. Please try again.');
       useAuthStore.getState().setMe(data.me);
@@ -80,54 +76,49 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
       toast.error(getAxiosMessage(err));
     } finally {
       signing.current = false;
-      setBusy(false);
+      setStatus('ready');
     }
   });
 
   useEffect(() => {
-    // Account addition must always let the user choose a different account explicitly.
-    if (!loadGoogle || adding || error || !window.isSecureContext || dismissed.current) return;
+    if (!showGoogle) return;
+    if (data && !clientId || !window.isSecureContext) {
+      setStatus('unavailable');
+      return;
+    }
     const browser = window as GoogleWindow;
+    const parent = button.current;
+    if (!parent) return;
     let active = true;
     let identity: GoogleIdentity | undefined;
     const nonce = crypto.randomUUID();
-    const stop = () => {
-      active = false;
-      identity?.cancel();
-    };
-    const dismiss = () => {
-      dismissed.current = true;
-      stop();
-    };
-    stopPrompt.current = dismiss;
     const initialize = () => {
-      if (!active || !clientId || signing.current || dismissed.current) return;
+      if (!active || !clientId) return;
       identity = browser.google?.accounts?.id;
       if (!identity) return;
       try {
         identity.initialize({
-          client_id: clientId,
-          callback: ({ credential }) => {
-            if (!active || !credential) return;
-            active = false;
-            void completeOneTap(credential, nonce);
-          },
-          auto_select: false,
-          use_fedcm_for_prompt: true,
-          nonce,
+          client_id: clientId, ux_mode: 'popup', auto_select: false, use_fedcm_for_button: true, nonce,
+          callback: ({ credential }) => { if (active && credential) void complete(credential, nonce); },
         });
-        identity.prompt();
+        identity.renderButton(parent, {
+          type: 'standard', size: 'large', theme: 'outline', text: 'continue_with',
+          width: Math.min(400, Math.round(parent.clientWidth || 320)),
+          click_listener: () => { dismissed.current = false; },
+        });
+        setStatus('ready');
+        if (!adding && !error && !dismissed.current) identity.prompt();
       } catch {
-        // A browser may disallow One Tap. Keep the normal sign-in options.
+        setStatus('unavailable');
       }
     };
-    // Start downloading the official SDK while the public provider request is still pending.
-    // Never initialize or prompt until that request confirms Google is enabled.
+    const fail = () => { if (active) setStatus('unavailable'); };
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${scriptUrl}"]`);
     const script = existing ?? document.createElement('script');
     if (browser.google?.accounts?.id) initialize();
     else {
       script.addEventListener('load', initialize, { once: true });
+      script.addEventListener('error', fail, { once: true });
       if (!existing) {
         script.src = scriptUrl;
         script.async = true;
@@ -135,7 +126,8 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
       }
     }
     const onSubmit = (event: Event) => {
-      dismiss();
+      dismissed.current = true;
+      identity?.cancel();
       if (signing.current) {
         event.preventDefault();
         event.stopPropagation();
@@ -143,44 +135,16 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
     };
     document.addEventListener('submit', onSubmit, true);
     return () => {
-      stop();
+      active = false;
+      identity?.cancel();
+      parent.replaceChildren();
       script.removeEventListener('load', initialize);
+      script.removeEventListener('error', fail);
       document.removeEventListener('submit', onSubmit, true);
-      stopPrompt.current = undefined;
     };
-  }, [clientId, loadGoogle, adding, error]);
+  }, [clientId, data, showGoogle, adding, error]);
 
   if (!showGoogle) return null;
-
-  const signIn = async () => {
-    if (signing.current || unavailable) return;
-    signing.current = true;
-    dismissed.current = true;
-    stopPrompt.current?.();
-    setBusy(true);
-    try {
-      // An early click shares the already-running provider discovery request.
-      const providers = data ?? await signInProviders.load();
-      if (!providers.web?.includes('google')) {
-        setData(providers);
-        throw new Error('Google sign-in is unavailable. Use your email and password.');
-      }
-      const res = await authApi.post('/sign-in/social', {
-        provider: 'google',
-        callbackURL: `${window.location.origin}${next}`,
-        errorCallbackURL: `${window.location.origin}${window.location.pathname}?next=${encodeURIComponent(next)}${adding ? '&add=1' : ''}`,
-      });
-      const url = new URL(res.data.url);
-      if (url.origin !== 'https://accounts.google.com') throw new Error('Could not open Google sign-in.');
-      window.location.assign(url.href);
-    } catch (err) {
-      toast.error(getAxiosMessage(err));
-    } finally {
-      signing.current = false;
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="flex flex-col gap-4">
       {error && error !== 'access_denied' && error !== 'cancelled' && (
@@ -188,10 +152,13 @@ export default function GoogleSignIn({ next, divider = true }: { next: string; d
           {GOOGLE_ERRORS[error] ?? 'Google sign-in did not finish. Please try again.'}
         </p>
       )}
-      <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy || unavailable} onClick={signIn}>
-        <GoogleIcon />
-        {unavailable ? 'Google sign-in unavailable' : busy ? 'Signing in…' : 'Continue with Google'}
-      </Button>
+      <div className="relative min-h-10">
+        <div ref={button} className={`flex min-h-10 w-full justify-center ${status === 'ready' ? '' : 'invisible pointer-events-none'}`} />
+        {status !== 'ready' && <Button variant="outline" type="button" disabled className="absolute inset-0 w-full">
+          <GoogleIcon />
+          {status === 'busy' ? 'Signing in…' : status === 'unavailable' ? 'Google sign-in unavailable' : 'Continue with Google'}
+        </Button>}
+      </div>
       {divider && <p className="flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or</p>}
     </div>
   );

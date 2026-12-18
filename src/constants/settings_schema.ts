@@ -24,6 +24,7 @@ const settingsSchema = z.object({
     })
     .partial()
     .optional(),
+  orderActions: z.object({ customPrices: z.boolean(), removeOrders: z.boolean() }).partial().optional(),
   kitchen: z.object({ layout: z.enum(['standard', 'lite']) }).partial().optional(),
 });
 

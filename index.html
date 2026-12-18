@@ -16,17 +16,15 @@
         apiConnection.href = 'https://restora.live';
         apiConnection.crossOrigin = 'use-credentials';
         document.head.append(apiConnection);
-        var signInParams = new URLSearchParams(location.search);
-        if (signInParams.get('add') !== '1' && !signInParams.has('error')) {
+        {
           var googleConnection = document.createElement('link');
           googleConnection.rel = 'preconnect';
           googleConnection.href = 'https://accounts.google.com';
           document.head.append(googleConnection);
-          var googlePreload = document.createElement('link');
-          googlePreload.rel = 'preload';
-          googlePreload.as = 'script';
-          googlePreload.href = 'https://accounts.google.com/gsi/client';
-          document.head.append(googlePreload);
+          var googleScript = document.createElement('script');
+          googleScript.src = 'https://accounts.google.com/gsi/client';
+          googleScript.async = true;
+          document.head.append(googleScript);
         }
       }
     </script>

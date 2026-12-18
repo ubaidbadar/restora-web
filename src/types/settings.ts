@@ -17,6 +17,7 @@ export default interface Settings {
   receipt?: { ntn?: string; strn?: string; footer?: string; showVerificationQr?: boolean };
   /** The restaurant-wide kitchen ticket design. */
   kitchen?: { layout?: KitchenLayout };
+  orderActions?: { customPrices?: boolean; removeOrders?: boolean };
   /** When the settings were last saved. */
   updatedAt?: string;
 }
