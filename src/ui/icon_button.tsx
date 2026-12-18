@@ -1,16 +1,17 @@
 import type { LucideIcon } from 'lucide-react';
 import { type ComponentProps, type ElementType } from 'react';
 import { useFormStatus } from 'react-dom';
+import buttonVariants from '../constants/button_variants';
 
 const baseClasses =
   'cursor-pointer inline-flex items-center justify-center rounded-control transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0';
 
 const variants = {
-  primary: 'bg-primary text-on-primary hover:bg-primary-hover',
-  secondary: 'bg-primary-soft text-primary hover:bg-primary/15',
-  outline: 'bg-surface border border-border-strong text-ink hover:bg-sunken',
+  primary: buttonVariants.primary,
+  secondary: buttonVariants.secondary,
+  outline: buttonVariants.outline,
   ghost: 'bg-transparent text-muted hover:bg-hover hover:text-ink',
-  danger: 'bg-transparent text-danger-700 hover:bg-danger-50',
+  danger: buttonVariants.danger,
 };
 
 const sizes = {
